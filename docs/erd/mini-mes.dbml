@@ -1,0 +1,116 @@
+// mini-mes v0.1 — 기준정보, 공정 표준, 관리계획서
+// 모든 테이블은 created_date / created_by / modified_date / modified_by 감사 컬럼을 가진다 (아래에서는 생략)
+// 설계 근거: mini-mes/docs/adr/0001-shared-routing-and-control-plan.md
+// 런시트는 테이블이 아니라 control_plan을 공정 순서대로 펼친 출력 뷰
+
+// ---------------------------------------------------------------------
+// 기준정보
+// ---------------------------------------------------------------------
+Table item {
+  id BIGINT [PK, INCREMENT]
+  code VARCHAR(40) [NOT NULL, UNIQUE]
+  name VARCHAR(100) [NOT NULL]
+  type VARCHAR(20) [NOT NULL, note: 'FINISHED | SEMI_FINISHED | RAW']
+  unit VARCHAR(10) [NOT NULL]
+}
+
+Table work_center {
+  id BIGINT [PK, INCREMENT]
+  code VARCHAR(20) [NOT NULL, UNIQUE]
+  name VARCHAR(100) [NOT NULL]
+}
+
+// ---------------------------------------------------------------------
+// 표준 공정: 무엇을 하고 무엇을 재나 (품목 무관, 규격값 없음)
+// ---------------------------------------------------------------------
+Table operation {
+  id BIGINT [PK, INCREMENT]
+  code VARCHAR(20) [NOT NULL, UNIQUE]
+  name VARCHAR(100) [NOT NULL]
+  default_work_center_id BIGINT [ref: > work_center.id]
+  description VARCHAR(1000)
+}
+
+Table operation_characteristic {
+  id BIGINT [PK, INCREMENT]
+  operation_id BIGINT [NOT NULL, ref: > operation.id]
+  seq INT [NOT NULL]
+  name VARCHAR(100) [NOT NULL]
+  type VARCHAR(20) [NOT NULL, note: 'VARIABLE | ATTRIBUTE']
+  unit VARCHAR(20)
+  method VARCHAR(200)
+
+  indexes {
+    (operation_id, seq) [unique]
+  }
+}
+
+// ---------------------------------------------------------------------
+// 라우팅: 공유 공정 흐름 (품목 무관, 리비전)
+// ---------------------------------------------------------------------
+Table routing {
+  id BIGINT [PK, INCREMENT]
+  code VARCHAR(20) [NOT NULL]
+  name VARCHAR(100) [NOT NULL]
+  revision INT [NOT NULL]
+  status VARCHAR(20) [NOT NULL, note: 'DRAFT | APPROVED | OBSOLETE']
+  change_reason VARCHAR(500)
+  approved_by VARCHAR(50)
+  approved_at TIMESTAMP
+
+  indexes {
+    (code, revision) [unique]
+  }
+}
+
+Table routing_operation {
+  id BIGINT [PK, INCREMENT]
+  routing_id BIGINT [NOT NULL, ref: > routing.id]
+  seq INT [NOT NULL, note: '10, 20, 30 ...']
+  operation_id BIGINT [NOT NULL, ref: > operation.id]
+  work_center_id BIGINT [NOT NULL, ref: > work_center.id]
+  standard_time_sec INT
+  instruction VARCHAR(2000)
+
+  indexes {
+    (routing_id, seq) [unique]
+  }
+}
+
+// ---------------------------------------------------------------------
+// 관리계획서: 품목 × 라우팅 리비전 = 품목별 표준 (리비전)
+// ---------------------------------------------------------------------
+Table control_plan {
+  id BIGINT [PK, INCREMENT]
+  code VARCHAR(40) [NOT NULL, note: '문서번호']
+  revision INT [NOT NULL]
+  item_id BIGINT [NOT NULL, ref: > item.id]
+  routing_id BIGINT [NOT NULL, ref: > routing.id, note: '특정 라우팅 리비전']
+  status VARCHAR(20) [NOT NULL, note: 'DRAFT | APPROVED | OBSOLETE']
+  is_default BOOLEAN [NOT NULL, note: '품목당 하나']
+  change_reason VARCHAR(500)
+  effective_from DATE
+  approved_by VARCHAR(50)
+  approved_at TIMESTAMP
+
+  indexes {
+    (code, revision) [unique]
+  }
+}
+
+Table control_plan_item {
+  id BIGINT [PK, INCREMENT]
+  control_plan_id BIGINT [NOT NULL, ref: > control_plan.id]
+  routing_operation_id BIGINT [NOT NULL, ref: > routing_operation.id]
+  characteristic_id BIGINT [NOT NULL, ref: > operation_characteristic.id]
+  nominal DECIMAL(18,6)
+  lsl DECIMAL(18,6)
+  usl DECIMAL(18,6)
+  frequency VARCHAR(20) [NOT NULL, note: 'EVERY_UNIT | FIRST_OF_LOT | PER_SHIFT | PER_HOURS']
+  sample_size INT [NOT NULL]
+  reaction_plan VARCHAR(500)
+
+  indexes {
+    (control_plan_id, routing_operation_id, characteristic_id) [unique]
+  }
+}
