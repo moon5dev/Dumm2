@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="900" viewBox="0 0 1220 900" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .tname { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .tko   { font-size: 11px; fill: #475569; }
+      .fld   { font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
+      .fk    { fill: #2563eb; }
+      .pk    { fill: #b45309; font-weight: 700; }
+      .note  { font-size: 11px; fill: #64748b; }
+      .box   { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.2; }
+      .hdrM  { fill: #dbeafe; stroke: #94a3b8; stroke-width: 1.2; }
+      .hdrD  { fill: #fef3c7; stroke: #94a3b8; stroke-width: 1.2; }
+      .edge  { stroke: #64748b; stroke-width: 1.4; fill: none; }
+      .title { font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .sub   { font-size: 12px; fill: #64748b; }
+    </style>
+  </defs>
+
+  <rect width="1220" height="900" fill="#f8fafc"/>
+  <text x="30" y="34" class="title">mini-mes v0.1 ERD</text>
+  <text x="200" y="34" class="sub">파랑 = 기준정보(마스터) · 노랑 = 리비전/승인이 있는 표준 문서</text>
+
+  <!-- ===== item ===== -->
+  <rect x="30" y="60" width="250" height="130" rx="4" class="box"/>
+  <rect x="30" y="60" width="250" height="30" rx="4" class="hdrM"/>
+  <rect x="30" y="84" width="250" height="6" fill="#dbeafe"/>
+  <text x="42" y="80" class="tname">item</text>
+  <text x="104" y="80" class="tko">품목</text>
+  <text x="42" y="110" class="fld"><tspan class="pk">id</tspan>    PK</text>
+  <text x="42" y="128" class="fld">code  UK</text>
+  <text x="42" y="146" class="fld">name</text>
+  <text x="42" y="164" class="fld">type  완제품/반제품/원자재</text>
+  <text x="42" y="182" class="fld">unit  EA, KG ...</text>
+
+  <!-- ===== work_center ===== -->
+  <rect x="930" y="60" width="250" height="94" rx="4" class="box"/>
+  <rect x="930" y="60" width="250" height="30" rx="4" class="hdrM"/>
+  <rect x="930" y="84" width="250" height="6" fill="#dbeafe"/>
+  <text x="942" y="80" class="tname">work_center</text>
+  <text x="1050" y="80" class="tko">작업장</text>
+  <text x="942" y="110" class="fld"><tspan class="pk">id</tspan>    PK</text>
+  <text x="942" y="128" class="fld">code  UK</text>
+  <text x="942" y="146" class="fld">name</text>
+
+  <!-- ===== operation ===== -->
+  <rect x="630" y="60" width="250" height="130" rx="4" class="box"/>
+  <rect x="630" y="60" width="250" height="30" rx="4" class="hdrM"/>
+  <rect x="630" y="84" width="250" height="6" fill="#dbeafe"/>
+  <text x="642" y="80" class="tname">operation</text>
+  <text x="737" y="80" class="tko">공정 (표준 공정 마스터)</text>
+  <text x="642" y="110" class="fld"><tspan class="pk">id</tspan>    PK</text>
+  <text x="642" y="128" class="fld">code  UK</text>
+  <text x="642" y="146" class="fld">name</text>
+  <text x="642" y="164" class="fld"><tspan class="fk">default_work_center_id</tspan></text>
+  <text x="642" y="182" class="fld">description</text>
+
+  <!-- ===== routing ===== -->
+  <rect x="330" y="60" width="250" height="148" rx="4" class="box"/>
+  <rect x="330" y="60" width="250" height="30" rx="4" class="hdrD"/>
+  <rect x="330" y="84" width="250" height="6" fill="#fef3c7"/>
+  <text x="342" y="80" class="tname">routing</text>
+  <text x="420" y="80" class="tko">라우팅 (공정 흐름, 품목 무관)</text>
+  <text x="342" y="110" class="fld"><tspan class="pk">id</tspan>    PK</text>
+  <text x="342" y="128" class="fld">code</text>
+  <text x="342" y="146" class="fld">name</text>
+  <text x="342" y="164" class="fld">revision   UK(code, revision)</text>
+  <text x="342" y="182" class="fld">status     DRAFT/APPROVED/OBSOLETE</text>
+  <text x="342" y="200" class="fld">approved_by, approved_at</text>
+
+  <!-- ===== routing_operation ===== -->
+  <rect x="330" y="340" width="250" height="166" rx="4" class="box"/>
+  <rect x="330" y="340" width="250" height="30" rx="4" class="hdrD"/>
+  <rect x="330" y="364" width="250" height="6" fill="#fef3c7"/>
+  <text x="342" y="360" class="tname">routing_operation</text>
+  <text x="494" y="360" class="tko">라우팅 공정</text>
+  <text x="342" y="390" class="fld"><tspan class="pk">id</tspan>    PK</text>
+  <text x="342" y="408" class="fld"><tspan class="fk">routing_id</tspan></text>
+  <text x="342" y="426" class="fld">seq        10, 20, 30 ...</text>
+  <text x="342" y="444" class="fld"><tspan class="fk">operation_id</tspan></text>
+  <text x="342" y="462" class="fld"><tspan class="fk">work_center_id</tspan></text>
+  <text x="342" y="480" class="fld">standard_time_sec</text>
+  <text x="342" y="498" class="fld">instruction</text>
+
+  <!-- ===== operation_characteristic ===== -->
+  <rect x="630" y="340" width="250" height="166" rx="4" class="box"/>
+  <rect x="630" y="340" width="250" height="30" rx="4" class="hdrM"/>
+  <rect x="630" y="364" width="250" height="6" fill="#dbeafe"/>
+  <text x="642" y="360" class="tname">operation_characteristic</text>
+  <text x="642" y="390" class="fld"><tspan class="pk">id</tspan>    PK</text>
+  <text x="642" y="408" class="fld"><tspan class="fk">operation_id</tspan></text>
+  <text x="642" y="426" class="fld">seq</text>
+  <text x="642" y="444" class="fld">name    체결 토크, 소음 ...</text>
+  <text x="642" y="462" class="fld">type    VARIABLE / ATTRIBUTE</text>
+  <text x="642" y="480" class="fld">unit    N·m, dB(A) ...</text>
+  <text x="642" y="498" class="fld">method  측정기</text>
+  <text x="630" y="528" class="note">측정 항목 마스터 — 규격값(상·하한)은 없다</text>
+
+  <!-- ===== control_plan ===== -->
+  <rect x="30" y="340" width="250" height="202" rx="4" class="box"/>
+  <rect x="30" y="340" width="250" height="30" rx="4" class="hdrD"/>
+  <rect x="30" y="364" width="250" height="6" fill="#fef3c7"/>
+  <text x="42" y="360" class="tname">control_plan</text>
+  <text x="160" y="360" class="tko">관리계획서</text>
+  <text x="42" y="390" class="fld"><tspan class="pk">id</tspan>    PK</text>
+  <text x="42" y="408" class="fld">code       문서번호</text>
+  <text x="42" y="426" class="fld">revision   UK(code, revision)</text>
+  <text x="42" y="444" class="fld"><tspan class="fk">item_id</tspan></text>
+  <text x="42" y="462" class="fld"><tspan class="fk">routing_id</tspan></text>
+  <text x="42" y="480" class="fld">status</text>
+  <text x="42" y="498" class="fld">is_default 품목당 하나</text>
+  <text x="42" y="516" class="fld">effective_from</text>
+  <text x="42" y="534" class="fld">approved_by, approved_at</text>
+
+  <!-- ===== control_plan_item ===== -->
+  <rect x="30" y="620" width="250" height="220" rx="4" class="box"/>
+  <rect x="30" y="620" width="250" height="30" rx="4" class="hdrD"/>
+  <rect x="30" y="644" width="250" height="6" fill="#fef3c7"/>
+  <text x="42" y="640" class="tname">control_plan_item</text>
+  <text x="195" y="640" class="tko">관리계획서 행</text>
+  <text x="42" y="670" class="fld"><tspan class="pk">id</tspan>    PK</text>
+  <text x="42" y="688" class="fld"><tspan class="fk">control_plan_id</tspan></text>
+  <text x="42" y="706" class="fld"><tspan class="fk">routing_operation_id</tspan></text>
+  <text x="42" y="724" class="fld"><tspan class="fk">characteristic_id</tspan></text>
+  <text x="42" y="742" class="fld">nominal</text>
+  <text x="42" y="760" class="fld">lsl        규격 하한</text>
+  <text x="42" y="778" class="fld">usl        규격 상한</text>
+  <text x="42" y="796" class="fld">frequency  측정 주기</text>
+  <text x="42" y="814" class="fld">sample_size</text>
+  <text x="42" y="832" class="fld">reaction_plan  이탈 시 조치</text>
+
+  <!-- ===== edges ===== -->
+  <!-- control_plan.item_id -> item -->
+  <path class="edge" marker-end="url(#arrow)" d="M 120 340 L 120 190"/>
+  <!-- control_plan.routing_id -> routing -->
+  <path class="edge" marker-end="url(#arrow)" d="M 255 340 L 255 280 L 380 280 L 380 208"/>
+  <!-- control_plan_item.control_plan_id -> control_plan -->
+  <path class="edge" marker-end="url(#arrow)" d="M 120 620 L 120 542"/>
+  <!-- control_plan_item.routing_operation_id -> routing_operation -->
+  <path class="edge" marker-end="url(#arrow)" d="M 255 620 L 255 572 L 420 572 L 420 506"/>
+  <!-- control_plan_item.characteristic_id -> operation_characteristic -->
+  <path class="edge" marker-end="url(#arrow)" d="M 280 760 L 760 760 L 760 506"/>
+  <!-- routing_operation.routing_id -> routing -->
+  <path class="edge" marker-end="url(#arrow)" d="M 455 340 L 455 208"/>
+  <!-- routing_operation.operation_id -> operation -->
+  <path class="edge" marker-end="url(#arrow)" d="M 545 340 L 545 270 L 680 270 L 680 190"/>
+  <!-- routing_operation.work_center_id -> work_center -->
+  <path class="edge" marker-end="url(#arrow)" d="M 520 340 L 520 240 L 990 240 L 990 154"/>
+  <!-- operation_characteristic.operation_id -> operation -->
+  <path class="edge" marker-end="url(#arrow)" d="M 755 340 L 755 190"/>
+  <!-- operation.default_work_center_id -> work_center -->
+  <path class="edge" marker-end="url(#arrow)" d="M 880 110 L 930 110"/>
+
+  <!-- ===== legend / notes ===== -->
+  <rect x="630" y="600" width="550" height="240" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="650" y="630" class="tname">읽는 법</text>
+  <text x="650" y="660" class="fld">라우팅 = 공정 흐름만. 품목과 직접 연결되지 않는다.</text>
+  <text x="650" y="684" class="fld">관리계획서 = 품목 × 라우팅 리비전 + 품목별 규격값.</text>
+  <text x="650" y="708" class="fld">측정 항목(마스터) = 무엇을 어떤 단위로 재나.</text>
+  <text x="650" y="732" class="fld">관리계획서 행 = 그 항목이 이 품목에서 얼마여야 하나.</text>
+  <text x="650" y="764" class="fld">DM-100, DM-200은 같은 라우팅을 공유하고</text>
+  <text x="650" y="786" class="fld">체결 토크 규격만 관리계획서에서 다르다.</text>
+  <text x="650" y="818" class="note">런시트는 테이블이 아니다 — 관리계획서를 공정 순서대로 펼친 출력 뷰.</text>
+
+  <text x="30" y="872" class="note">설계 근거: mini-mes/docs/adr/0001-shared-routing-and-control-plan.md · 원본: docs/erd/mini-mes.dbml</text>
+</svg>

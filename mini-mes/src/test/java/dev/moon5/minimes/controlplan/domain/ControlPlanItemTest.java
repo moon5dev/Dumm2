@@ -3,7 +3,6 @@ package dev.moon5.minimes.controlplan.domain;
 import dev.moon5.minimes.operation.domain.CharacteristicType;
 import dev.moon5.minimes.operation.domain.Operation;
 import dev.moon5.minimes.operation.domain.OperationCharacteristic;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +15,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 학습 과제: ControlPlanItem.judge() 구현 후 @Disabled를 지우고 통과시킬 것.
  * 규칙이 애매하다고 느껴지면 테스트를 먼저 고치고, 이유를 docs/adr에 남긴다.
  */
-@Disabled("TODO(학습): ControlPlanItem.judge() 구현 후 활성화")
 class ControlPlanItemTest {
 
     private final Operation eol = new Operation("OP-EOL", "EOL 성능 검사", null, null);

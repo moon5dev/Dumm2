@@ -1,6 +1,7 @@
 package dev.moon5.minimes.controlplan.domain;
 
 import dev.moon5.minimes.common.BaseEntity;
+import dev.moon5.minimes.operation.domain.CharacteristicType;
 import dev.moon5.minimes.operation.domain.OperationCharacteristic;
 import dev.moon5.minimes.routing.domain.RoutingOperation;
 import jakarta.persistence.Column;
@@ -92,12 +93,23 @@ public class ControlPlanItem extends BaseEntity {
     }
 
     /**
-     * TODO(학습): 측정값 판정. ControlPlanItemTest의 @Disabled 테스트가 기대 동작이다.
-     * 경계값(= 상한과 같은 값)은 OK인가? 한쪽 규격만 있는 경우는? 계수형 항목에 이 메서드를 부르면?
-     * 측정 항목의 유형은 characteristic.getType()에 있다.
+     * 측정값을 이 품목의 규격과 비교해 판정한다.
+     * <ul>
+     *   <li>경계값(상·하한과 같은 값)은 OK</li>
+     *   <li>편측 규격(예: 소음 45dB 이하)은 있는 쪽만 검사한다</li>
+     *   <li>계수형(ATTRIBUTE) 항목은 숫자로 판정하지 않으므로 호출 자체가 잘못이다</li>
+     * </ul>
+     * 상·하한이 모두 없으면 벗어날 기준이 없어 OK가 된다.
+     * 계량형에 규격이 없는 행은 {@link ControlPlan#approve} 에서 걸러진다.
      */
     public Judgment judge(BigDecimal measured) {
-        throw new UnsupportedOperationException("TODO: 규격 판정 구현");
+        if (characteristic.getType() == CharacteristicType.ATTRIBUTE) throw new IllegalStateException("계수형은 별도로 측정하지 않습니다.");
+        if (measured == null) throw new IllegalArgumentException("측정값이 없습니다.");
+
+        boolean belowLsl = lsl != null && measured.compareTo(lsl) < 0;
+        boolean aboveUsl = usl != null && measured.compareTo(usl) > 0;
+
+        return (belowLsl || aboveUsl) ? Judgment.NG : Judgment.OK;
     }
 
 }
