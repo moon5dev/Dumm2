@@ -3,15 +3,13 @@ package dev.moon5.minimes.routing.domain;
 import dev.moon5.minimes.common.RevisionStatus;
 import dev.moon5.minimes.masterdata.domain.WorkCenter;
 import dev.moon5.minimes.operation.domain.Operation;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** 학습 과제: Routing.approve() 구현 후 @Disabled를 지우고 통과시킬 것. */
-@Disabled("TODO(학습): Routing.approve() 구현 후 활성화")
+/** 라우팅의 승인 규칙과 공정 추가 규칙. */
 class RoutingTest {
 
     private final WorkCenter screwCell = new WorkCenter("WC-SCREW", "자동 체결기");
@@ -21,6 +19,26 @@ class RoutingTest {
         Routing routing = new Routing("RT-FAN-ASSY", "쿨링팬 모터 조립", 1, "최초 제정");
         routing.addOperation(30, screw, null, 15, null);
         return routing;
+    }
+
+    @Test
+    @DisplayName("같은 공정 순서는 두 번 추가할 수 없다")
+    void cannotAddDuplicatedSeq() {
+        Routing routing = draftWithOneOperation();   // 30공정이 이미 있다
+
+        assertThatThrownBy(() -> routing.addOperation(30, screw, null, 20, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("승인자 없이 승인할 수 없다")
+    void approverIsRequired() {
+        Routing routing = draftWithOneOperation();
+
+        assertThatThrownBy(() -> routing.approve(null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> routing.approve(" "))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

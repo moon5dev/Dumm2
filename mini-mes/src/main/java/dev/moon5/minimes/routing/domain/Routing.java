@@ -72,10 +72,22 @@ public class Routing extends BaseEntity {
         this.changeReason = changeReason;
     }
 
-    /** workCenter가 null이면 공정 마스터의 기본 작업장을 쓴다. */
+    /**
+     * 공정을 추가한다. DRAFT 상태에서만 가능하다.
+     * 승인된 리비전을 고치면 그 라우팅으로 이미 생산한 기록의 근거가 흔들리므로, 변경은 새 리비전으로만 한다.
+     * seq는 사용자가 10, 20, 30처럼 간격을 두고 직접 부여하며, 라우팅 안에서 중복될 수 없다.
+     * workCenter가 null이면 공정 마스터의 기본 작업장을 쓴다.
+     */
     public RoutingOperation addOperation(int seq, Operation operation, WorkCenter workCenter,
                                          Integer standardTimeSec, String instruction) {
-        // TODO(학습): APPROVED/OBSOLETE 상태에서 공정을 추가하면 어떻게 돼야 할까? 같은 seq가 이미 있으면?
+        if (status != RevisionStatus.DRAFT) {
+            throw new IllegalStateException("DRAFT 상태의 라우팅만 변경 가능합니다.");
+        }
+        boolean duplicatedSeq = operations.stream().anyMatch(op -> op.getSeq() == seq);
+        if (duplicatedSeq) {
+            throw new IllegalArgumentException("공정 순서가 중복됩니다: " + seq);
+        }
+
         WorkCenter resolved = workCenter != null ? workCenter : operation.getDefaultWorkCenter();
         RoutingOperation routingOperation =
                 new RoutingOperation(this, seq, operation, resolved, standardTimeSec, instruction);
@@ -84,14 +96,27 @@ public class Routing extends BaseEntity {
     }
 
     /**
-     * TODO(학습): 승인 규칙. RoutingTest의 @Disabled 테스트가 기대 동작이다.
+     * 라우팅 리비전을 승인한다.
      * <ul>
      *   <li>DRAFT만 승인할 수 있다</li>
      *   <li>공정이 하나 이상 있어야 한다</li>
      * </ul>
+     * 같은 code의 기존 APPROVED 리비전을 OBSOLETE로 바꾸는 일은 다른 행을 조회해야 하므로 서비스가 맡는다.
      */
     public void approve(String approver) {
-        throw new UnsupportedOperationException("TODO: 라우팅 승인 규칙 구현");
+        if (approver == null || approver.isBlank()) {
+            throw new IllegalArgumentException("승인자 정보가 없습니다.");
+        }
+        if (status != RevisionStatus.DRAFT) {
+            throw new IllegalStateException("DRAFT만 승인 가능합니다.");
+        }
+        if (operations.isEmpty()) {
+            throw new IllegalStateException("공정은 1개 이상이어야 합니다.");
+        }
+
+        status = RevisionStatus.APPROVED;
+        approvedBy = approver;
+        approvedAt = LocalDateTime.now();
     }
 
 }
