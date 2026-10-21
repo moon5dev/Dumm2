@@ -131,9 +131,9 @@ FG-DM100  DM-100 BLDC 쿨링팬 모터 (1 EA 기준)
 - [x] 라우팅/관리계획서 구조 결정 — 공유 라우팅 + 관리계획서 ([ADR-0001](docs/adr/0001-shared-routing-and-control-plan.md), [비교 노트](docs/learning/00-routing-control-plan.md))
 - [x] Operation / OperationCharacteristic / Routing / RoutingOperation / ControlPlan / ControlPlanItem 모델
 - [x] 관리계획서 목록, 런시트 뷰 API, DM-100/DM-200 시드 데이터
-- [ ] **학습**: `ControlPlanItem.judge()` 규격 판정 (`ControlPlanItemTest`)
-- [ ] **학습**: `Routing.approve()` 승인 규칙 (`RoutingTest`)
-- [ ] **학습**: `ControlPlan.approve()` 승인 규칙 (`ControlPlanTest`)
+- [x] `ControlPlanItem.judge()` 규격 판정
+- [x] `Routing.approve()` 승인 규칙 + 공정 순서(seq) 중복 금지
+- [x] `ControlPlan.approve()` 승인 규칙 + `addItem()` 규격 행 추가 규칙
 - [ ] 새 리비전 만들기 (기존 리비전 복사) + 승인 시 기존 APPROVED → OBSOLETE
 - [ ] 라우팅 새 리비전 승인 시 영향받는 관리계획서 목록 조회
 - [ ] **BOM 개념 노트** 채우기 ([01-bom.md](docs/learning/01-bom.md))
@@ -145,6 +145,8 @@ FG-DM100  DM-100 BLDC 쿨링팬 모터 (1 EA 기준)
 - [ ] ADR-0003: BOM 투입 공정과 리비전을 어떻게 엮을 것인가 (생산 버전 엔티티 분리 여부 포함)
 - [x] 화면 기술 결정 — React + TypeScript ([ADR-0002](docs/adr/0002-react-frontend.md))
 - [ ] 화면: `frontend/` 뼈대, 관리계획서 목록/조회, 런시트 인쇄
+
+여기까지 v0.1의 도메인 규칙은 끝. 남은 것은 BOM과 CRUD/화면이다.
 
 ### v0.2 — 작업지시와 실행
 

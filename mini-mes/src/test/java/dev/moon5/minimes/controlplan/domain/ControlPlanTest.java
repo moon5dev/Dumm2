@@ -9,7 +9,6 @@ import dev.moon5.minimes.operation.domain.Operation;
 import dev.moon5.minimes.operation.domain.OperationCharacteristic;
 import dev.moon5.minimes.routing.domain.Routing;
 import dev.moon5.minimes.routing.domain.RoutingOperation;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -19,11 +18,7 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 학습 과제: ControlPlan.approve() 구현 후 @Disabled를 지우고 통과시킬 것.
- * 라우팅을 승인 상태로 만들어야 하므로 RoutingTest(Routing.approve())를 먼저 끝낼 것.
- */
-@Disabled("TODO(학습): Routing.approve(), ControlPlan.approve() 구현 후 활성화")
+/** 관리계획서의 승인 규칙과 규격 행 추가 규칙. */
 class ControlPlanTest {
 
     private final Item motor = new Item("FG-DM100", "DM-100 BLDC 쿨링팬 모터", ItemType.FINISHED, "EA");
@@ -128,6 +123,54 @@ class ControlPlanTest {
 
         assertThatThrownBy(() -> plan.approve("QA-KIM", today))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("승인자나 유효 시작일 없이 승인할 수 없다")
+    void approverAndEffectiveDateAreRequired() {
+        ControlPlan plan = completeDraft();
+
+        assertThatThrownBy(() -> plan.approve(null, today))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> plan.approve(" ", today))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> plan.approve("QA-KIM", null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("승인된 관리계획서에는 규격 행을 추가할 수 없다")
+    void cannotAddItemAfterApproval() {
+        ControlPlan plan = completeDraft();
+        plan.approve("QA-KIM", today);
+
+        assertThatThrownBy(() -> plan.addItem(torqueItem().build()))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("같은 공정의 같은 측정 항목은 두 번 담을 수 없다")
+    void cannotAddDuplicatedItem() {
+        ControlPlan plan = completeDraft();   // 30공정 체결 토크가 이미 있다
+
+        assertThatThrownBy(() -> plan.addItem(torqueItem().build()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("다른 라우팅의 공정을 가리키는 규격 행은 담을 수 없다")
+    void cannotAddItemOfAnotherRouting() {
+        ControlPlan plan = completeDraft();
+
+        Routing otherRouting = new Routing("RT-STATOR", "스테이터 권선", 1, "최초 제정");
+        RoutingOperation otherStep = otherRouting.addOperation(10, eol, screwCell, 30, null);
+
+        assertThatThrownBy(() -> plan.addItem(ControlPlanItem.builder()
+                .routingOperation(otherStep).characteristic(noise)
+                .usl(new BigDecimal("45"))
+                .frequency(SamplingFrequency.EVERY_UNIT).sampleSize(1)
+                .build()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
 }
