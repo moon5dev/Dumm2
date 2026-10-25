@@ -19,6 +19,8 @@
 
 개념 노트: [라우팅/관리계획서](docs/learning/00-routing-control-plan.md), [BOM](docs/learning/01-bom.md), [인터락](docs/learning/02-interlock.md), [4M 변경점](docs/learning/03-4m-change.md)
 
+코드 읽기 메모: [ControlPlan 승인 규칙](docs/learning/04-control-plan-approval.md)
+
 ## 가상 공장 시나리오
 
 **제품: DM 시리즈 12V BLDC 쿨링팬 모터** (자동차 시트 통풍 / 배터리 냉각용)
