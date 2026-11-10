@@ -24,6 +24,8 @@
 | 동시성 · Outbox · WireMock | 작업지시 두 요청이 동시에 완료되고 ERP 응답까지 끊긴다. | [첫 수업](lessons/01-completion-and-outbox.md)과 [재전송 실습](production-lab.md#2-erp-실패와-복구)에서 DB 커밋과 ERP 처리 사이를 구분한다. |
 | Prometheus · Grafana · OpenTelemetry · Tempo | 전체 요청은 정상처럼 보이는데 mini-MES의 응답 시간이 튄다. | [p95 수업](lessons/02-reading-a-slow-query.md)에서 요청 범위를 좁히고, 한 요청의 트레이스로 넘어간다. |
 | k6 · SQL 실행계획 | 이력 조회가 느려졌고 인덱스가 도움이 될지 판단해야 한다. | [실행계획 SQL](../performance/explain.sql)과 [k6 시나리오](../performance/production-history.js)를 읽고, 어떤 측정으로 개선을 확인할지 정한다. |
+| 시간대 · SQL 집계 · 화면 테마 | 야간 작업을 다음 날에 완료하고 나중에 ERP 재전송이 성공했다. | [생산실적표 수업](lessons/03-daily-production-report.md)에서 실적일과 미전송 건수를 예측하고, 자정 경계 테스트와 다크 모드의 A4 출력을 확인한다. |
+| TanStack Table · 서버 정렬과 페이지 | 뒤 페이지에 있는 작업이 수량 오름차순의 첫 행이어야 한다. | [MES 그리드 수업](lessons/04-mes-grid.md)에서 품목 필터, DB 정렬, 페이지 조회 순서를 따라간다. |
 | Docker · GitHub Actions · 비밀번호 | 새 버전을 올리고 이전 이미지로 복귀해야 한다. | [CI](../.github/workflows/ci.yml)에서 검증 순서와 임시 DB 자격증명 생성 위치를 찾고, [롤백 실습](production-lab.md#5-ci와-이미지-롤백)에서 구버전이 읽어야 할 데이터 조건을 설명한다. |
 
 ## 테스트를 고르는 법

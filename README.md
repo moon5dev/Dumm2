@@ -13,6 +13,8 @@
 | 완료 버튼을 두 번 눌렀거나 ERP 응답이 끊겼다 | [실적 중복 처리와 ERP 재전송](docs/lessons/01-completion-and-outbox.md) |
 | Grafana에서 응답 시간 지연을 찾았고, 개별 요청을 따라가고 싶다 | [Tempo 추적 실습](docs/production-lab.md#3-grafana에서-요청-따라가기) |
 | 데이터가 늘어난 뒤 조회가 느려졌다 | [p95부터 SQL 실행계획까지](docs/lessons/02-reading-a-slow-query.md) |
+| 야간에 끝낸 작업의 실적일이나 ERP 미전송 수치가 헷갈린다 | [일일 생산실적표와 자정 경계](docs/lessons/03-daily-production-report.md) |
+| 작업지시를 정렬했는데 현재 페이지 안에서만 순서가 바뀐다 | [MES 그리드와 서버 페이지 처리](docs/lessons/04-mes-grid.md) |
 
 ## 실행
 
@@ -89,6 +91,9 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 | 승인된 계획의 런시트 조회와 A4 인쇄 | [런시트 조합](backend/src/main/java/dev/moon5/dumm2/mes/MesService.java) → [MES 화면](frontend/src/mes/Mes.tsx) |
 | 작업지시 발행과 중복 완료 처리 | [작업지시 화면](frontend/src/mes/WorkOrders.tsx) → [트랜잭션](backend/src/main/java/dev/moon5/dumm2/mes/WorkOrders.java) → [PostgreSQL 통합 테스트](backend/src/test/java/dev/moon5/dumm2/mes/PostgresProductionTest.java) |
 | ERP 타임아웃, 재시도와 수동 재전송 | [Outbox 저장·회수](backend/src/main/java/dev/moon5/dumm2/mes/ErpOutbox.java) · [ERP 발송](backend/src/main/java/dev/moon5/dumm2/mes/ErpPublisher.java) |
+| 완료일·품목별 생산실적, 원본 작업지시와 A4/PDF 출력 | [실적표 화면](frontend/src/mes/DailyProductionReport.tsx) → [집계와 원본 조회](backend/src/main/java/dev/moon5/dumm2/mes/DailyProductionReports.java) → [경계값 테스트](backend/src/test/java/dev/moon5/dumm2/mes/DailyProductionReportTest.java) |
+| 라이트·다크와 강조색 설정 유지 | [테마 메뉴](frontend/src/ThemeMenu.tsx) · [CSS 변수](frontend/src/styles.css) |
+| 관리계획서 검색과 작업지시 서버 정렬·페이지 이동 | [TanStack Table 공용 그리드](frontend/src/mes/MesGrid.tsx) → [작업지시 페이지 조회](backend/src/main/java/dev/moon5/dumm2/mes/WorkOrders.java) → [52건 통합 테스트](backend/src/test/java/dev/moon5/dumm2/mes/WorkOrderGridTest.java) |
 
 ### 첨부파일 흐름
 
@@ -104,6 +109,10 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 [작업지시·실적](http://127.0.0.1:8080/#/mes/orders)에서 승인된 계획을 골라 발행하고, 체결 토크를 등록하면 발행 당시 기준으로 판정합니다. 이 예제는 한 지시의 전체 수량을 대표 측정값 하나로 판정합니다. 실적과 ERP 발송 건은 함께 커밋되며, 완료 요청의 재시도와 ERP 발송의 재시도는 각각 같은 키를 사용합니다.
 
 PostgreSQL 마이그레이션, ERP 실패·복구, Tempo 추적, 5만 건 조회 부하, CI와 이미지 롤백은 [실습 순서](docs/production-lab.md)를 따라 실행할 수 있습니다.
+
+**mini-MES → 일일 생산실적표**에서 한국 시간의 완료일과 품목을 선택하면 생산·양품·불량·수율과 현재 ERP 미전송 건수를 봅니다. 지표와 품목명을 눌러 원본 작업지시를 확인하고 **인쇄 / PDF**로 전체 집계를 출력합니다. [집계 기준과 실습](docs/lessons/03-daily-production-report.md)
+
+상단 **테마**에서 라이트·다크와 네 가지 강조색을 고를 수 있습니다. 설정은 현재 브라우저에 저장됩니다. 인쇄에는 밝은 종이용 스타일이 적용됩니다.
 
 ## 다음에 만들 것
 
