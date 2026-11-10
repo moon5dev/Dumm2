@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import { errorMessage, useQuery, write } from '../api';
+import { ServerMesGrid } from './MesGrid';
 
 const ORDERS = '/api/mes/work-orders';
 const PLAN_LIST = '/api/mes/control-plans';
@@ -10,18 +12,48 @@ type Order = {
   controlPlanId: number; torqueMin: number; torqueMax: number;
 };
 type Summary = Pick<Order, 'id' | 'itemCode' | 'planRevision' | 'quantity'> & {
-  completed: boolean; erpStatus: DeliveryStatus | null;
+  releasedAt: string; completedAt: string | null; completed: boolean; erpStatus: DeliveryStatus | null;
 };
-type DeliveryStatus = 'PENDING' | 'SENDING' | 'SENT' | 'FAILED';
+export type DeliveryStatus = 'PENDING' | 'SENDING' | 'SENT' | 'FAILED';
 type Detail = {
   order: Order;
   result: { torque: number; goodQuantity: number; badQuantity: number; completedAt: string } | null;
   erp: { id: string; status: DeliveryStatus; attempts: number; lastError: string | null } | null;
 };
 
-const deliveryLabel: Record<DeliveryStatus, string> = {
+export const deliveryLabel: Record<DeliveryStatus, string> = {
   PENDING: '대기', SENDING: '전송 중', SENT: '전송 완료', FAILED: '실패',
 };
+
+const timestamp = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23',
+});
+const quantityFormat = new Intl.NumberFormat('ko-KR');
+
+export function WorkOrderLink({ id }: { id: string }) {
+  return <a href={`#/mes/orders/${id}`} aria-label={`작업지시 ${id}`}>{id.slice(0, 8)}</a>;
+}
+
+const orderColumns: ColumnDef<Summary>[] = [
+  { id: 'order', header: '작업지시', cell: ({ row }) => <WorkOrderLink id={row.original.id} /> },
+  { id: 'ITEM_CODE', accessorKey: 'itemCode', header: '품목', sortDescFirst: false,
+    cell: ({ row: { original: order } }) => (
+      <><span className="grid-item-code">{order.itemCode}</span><br /><small>Rev. {order.planRevision}</small></>
+    ) },
+  { id: 'QUANTITY', accessorKey: 'quantity', header: '수량', sortDescFirst: true,
+    cell: ({ row }) => quantityFormat.format(row.original.quantity) },
+  { accessorKey: 'completed', header: '상태', enableSorting: false,
+    cell: ({ row }) => row.original.completed ? '완료' : '발행' },
+  { id: 'RELEASED_AT', accessorKey: 'releasedAt', header: '발행 시각', sortDescFirst: true,
+    cell: ({ row: { original: { releasedAt } } }) => (
+      <time dateTime={releasedAt}>{timestamp.format(new Date(releasedAt))}</time>
+    ) },
+  { id: 'COMPLETED_AT', accessorKey: 'completedAt', header: '완료 시각', sortDescFirst: true,
+    cell: ({ row: { original: { completedAt } } }) => completedAt
+      ? <time dateTime={completedAt}>{timestamp.format(new Date(completedAt))}</time> : '—' },
+  { accessorKey: 'erpStatus', header: 'ERP', enableSorting: false,
+    cell: ({ row: { original: { erpStatus } } }) => erpStatus ? deliveryLabel[erpStatus] : '—' },
+];
 
 function postJson(path: string, body: object) {
   return write(path, {
@@ -32,37 +64,44 @@ function postJson(path: string, body: object) {
 }
 
 export function WorkOrderList({ username }: { username?: string | null }) {
-  const { data, error, refresh } = useQuery<Summary[]>(ORDERS);
+  const [search, setSearch] = useState({ itemCode: '', erp: 'ALL', revision: 0 });
+
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const itemCode = String(form.get('itemCode')).trim();
+    const erp = String(form.get('erp'));
+    setSearch(previous => ({ itemCode, erp, revision: previous.revision + 1 }));
+  }
+
   return (
     <div className="stack">
       <div>
         <a className="back" href="#/mes">← mini-MES</a>
         <h1>작업지시·실적</h1>
         <p className="muted">발행 때 정한 검사 기준으로 실적을 등록하고 ERP 전송 상태를 확인합니다.</p>
+        <a href="#/mes/reports/daily">일일 생산실적표</a>
       </div>
       {username && <ReleaseForm />}
       <section className="panel stack">
-        <div className="actions">
-          <h2>최근 작업지시</h2>
-          <button className="secondary" onClick={refresh}>새로고침</button>
-        </div>
-        {error && <p className="error" role="alert">{error}</p>}
-        {!data && !error && <p role="status">작업지시를 불러오는 중입니다.</p>}
-        {data?.length === 0 && <p className="empty">아직 발행한 작업지시가 없습니다.</p>}
-        {!!data?.length && (
-          <div className="table-scroll"><table>
-            <thead><tr><th scope="col">작업지시</th><th scope="col">관리계획서</th><th scope="col">수량</th><th scope="col">상태</th><th scope="col">ERP</th></tr></thead>
-            <tbody>{data.map(order => (
-              <tr key={order.id}>
-                <td><a href={`#/mes/orders/${order.id}`}>{order.id.slice(0, 8)}</a></td>
-                <td>{order.itemCode} · Rev. {order.planRevision}</td>
-                <td>{order.quantity.toLocaleString()}</td>
-                <td>{order.completed ? '완료' : '발행'}</td>
-                <td>{order.erpStatus ? deliveryLabel[order.erpStatus] : '—'}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-        )}
+        <h2>작업지시 목록</h2>
+        <form className="grid-filters" onSubmit={applyFilters}>
+          <label>품목 코드
+            <input type="search" name="itemCode" placeholder="전체 품목" maxLength={255} />
+          </label>
+          <label>ERP 상태
+            <select name="erp" defaultValue="ALL">
+              <option value="ALL">전체 상태</option>
+              {Object.entries(deliveryLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              <option value="UNTRACKED">발송 건 없음</option>
+            </select>
+          </label>
+          <button type="submit">조회</button>
+        </form>
+        <ServerMesGrid key={search.revision} endpoint={`${ORDERS}/page`}
+          filters={{ itemCode: search.itemCode, erp: search.erp }} columns={orderColumns}
+          initialSort={{ id: 'RELEASED_AT', desc: true }} getRowId={order => order.id}
+          label="작업지시 목록" refreshable />
       </section>
     </div>
   );

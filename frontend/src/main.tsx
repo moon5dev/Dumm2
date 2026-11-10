@@ -2,8 +2,10 @@ import { StrictMode, useState, useSyncExternalStore, type FormEvent } from 'reac
 import { createRoot } from 'react-dom/client';
 import { errorMessage, useQuery, write } from './api';
 import { BoardDetail, BoardList, NewPost } from './board/Board';
+import { DailyProductionReport } from './mes/DailyProductionReport';
 import { MesOverview, RunSheet } from './mes/Mes';
 import { WorkOrderDetail, WorkOrderList } from './mes/WorkOrders';
+import { ThemeMenu } from './ThemeMenu';
 import './styles.css';
 
 function subscribeToHash(listener: () => void) {
@@ -32,6 +34,8 @@ function App() {
     screen = <MesOverview />;
   } else if (path === '/mes/orders') {
     screen = <WorkOrderList username={username} />;
+  } else if (path === '/mes/reports/daily') {
+    screen = <DailyProductionReport key={location} query={new URLSearchParams(query)} />;
   } else if (orderId) {
     screen = <WorkOrderDetail key={orderId} id={orderId} username={username} />;
   } else if (planId) {
@@ -49,9 +53,12 @@ function App() {
             <a href="#/board" aria-current={!isMes ? 'page' : undefined}>게시판</a>
             <a href="#/mes" aria-current={isMes ? 'page' : undefined}>mini-MES</a>
           </nav>
-          {session.data && (session.data.loginEnabled
-            ? <SessionMenu username={username} refresh={session.refresh} />
-            : <span className="session session-user">읽기 전용</span>)}
+          <div className="header-tools">
+            <ThemeMenu />
+            {session.data && (session.data.loginEnabled
+              ? <SessionMenu username={username} refresh={session.refresh} />
+              : <span className="session-user">읽기 전용</span>)}
+          </div>
         </div>
       </header>
       <main className="shell">{screen}</main>

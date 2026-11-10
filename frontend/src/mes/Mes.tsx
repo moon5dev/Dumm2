@@ -1,4 +1,9 @@
+import { useState } from 'react';
+import {
+  getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable, type ColumnDef,
+} from '@tanstack/react-table';
 import { useQuery } from '../api';
+import { MesGrid } from './MesGrid';
 
 const PLANS = '/api/mes/control-plans';
 
@@ -15,6 +20,45 @@ type Point = { name: string; lower: number; upper: number; unit: string; method:
 type Step = { number: number; name: string; workCenter: string; points: Point[] };
 type Sheet = { plan: Plan; steps: Step[] };
 
+const planColumns: ColumnDef<Plan>[] = [
+  { accessorKey: 'itemCode', header: '품목 코드', sortDescFirst: false,
+    cell: ({ row }) => <strong className="grid-item-code">{row.original.itemCode}</strong> },
+  { accessorKey: 'itemName', header: '품목명', sortDescFirst: false },
+  { accessorKey: 'revision', header: '계획 리비전', enableGlobalFilter: false,
+    cell: ({ row }) => `Rev. ${row.original.revision}` },
+  { accessorKey: 'routingCode', header: '라우팅', enableGlobalFilter: false, enableSorting: false,
+    cell: ({ row: { original: plan } }) => `${plan.routingCode} · Rev. ${plan.routingRevision}` },
+  { accessorKey: 'status', header: '상태', enableGlobalFilter: false, enableSorting: false,
+    cell: ({ row: { original: plan } }) => (
+      <span className={`badge ${plan.status.toLowerCase()}`}>{plan.status === 'APPROVED' ? '승인' : '초안'}</span>
+    ) },
+  { id: 'runSheet', header: '런시트', cell: ({ row: { original: plan } }) => (
+    plan.status === 'APPROVED' ? <a href={`#/mes/${plan.id}`}>런시트 보기</a> : <small>승인 대기</small>
+  ) },
+];
+
+function ControlPlanGrid({ plans }: { plans: Plan[] }) {
+  const [search, setSearch] = useState('');
+  const table = useReactTable({
+    data: plans,
+    columns: planColumns,
+    getRowId: plan => String(plan.id),
+    state: { globalFilter: search.trim() },
+    enableMultiSort: false,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  });
+  return (
+    <>
+      <label className="grid-search">품목 코드 또는 이름
+        <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
+      </label>
+      <MesGrid table={table} label="품목별 관리계획서" emptyLabel="조건에 맞는 관리계획서가 없습니다." />
+    </>
+  );
+}
+
 export function MesOverview() {
   const { data, error } = useQuery<Plan[]>(PLANS);
 
@@ -22,28 +66,16 @@ export function MesOverview() {
     <>
       <div className="page-heading">
         <div><p className="eyebrow">MANUFACTURING PATTERNS</p><h1>mini-MES</h1><p className="muted">두 품목이 같은 라우팅을 쓰면서도 관리 기준을 다르게 가질 수 있어요.</p></div>
-        <a className="button" href="#/mes/orders">작업지시·실적</a>
+        <div className="actions no-print">
+          <a className="button secondary" href="#/mes/reports/daily">일일 생산실적표</a>
+          <a className="button" href="#/mes/orders">작업지시·실적</a>
+        </div>
       </div>
       <section className="panel stack">
         <h2>품목별 관리계획서</h2>
         {error && <p className="error" role="alert">{error}</p>}
         {!data && !error && <p role="status">관리계획서를 불러오는 중입니다.</p>}
-        {data && (
-          <div className="table-scroll">
-            <table>
-              <thead><tr><th scope="col">품목</th><th scope="col">계획 리비전</th><th scope="col">라우팅</th><th scope="col">상태</th><th scope="col">런시트</th></tr></thead>
-              <tbody>{data.map((plan) => (
-                <tr key={plan.id}>
-                  <td><strong>{plan.itemCode}</strong><br /><small>{plan.itemName}</small></td>
-                  <td>Rev. {plan.revision}</td>
-                  <td>{plan.routingCode} · Rev. {plan.routingRevision}</td>
-                  <td><span className={`badge ${plan.status.toLowerCase()}`}>{plan.status === 'APPROVED' ? '승인' : '초안'}</span></td>
-                  <td>{plan.status === 'APPROVED' ? <a href={`#/mes/${plan.id}`}>런시트 보기</a> : <small>승인 대기</small>}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-        )}
+        {data && <ControlPlanGrid plans={data} />}
       </section>
     </>
   );

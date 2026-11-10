@@ -42,6 +42,17 @@ class WorkOrderController {
         return orders.list();
     }
 
+    @GetMapping("/work-orders/page")
+    MesPage<WorkOrders.GridRow> page(
+            @RequestParam(defaultValue = "") @Size(max = 255) String itemCode,
+            @RequestParam(defaultValue = "ALL") WorkOrders.ErpFilter erp,
+            @RequestParam(defaultValue = "RELEASED_AT") WorkOrders.GridSort sort,
+            @RequestParam(defaultValue = "DESC") SortDirection direction,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MesPage.MAX_PAGE) int page) {
+        return Observation.createNotStarted("mes.work-orders.page", observations)
+                .observe(() -> orders.page(itemCode, erp, sort, direction, page));
+    }
+
     @GetMapping("/work-orders/{id}")
     WorkOrders.Detail detail(@PathVariable UUID id) {
         return orders.detail(id);

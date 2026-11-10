@@ -15,6 +15,29 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class WorkOrders {
+    private static final String ORDER_LIST = """
+            select w.id, w.item_code, w.plan_revision, w.quantity, w.released_at,
+                   r.work_order_id is not null as completed, r.completed_at, e.status as erp_status
+            from work_order w
+            left join production_result r on r.work_order_id = w.id
+            left join erp_outbox e on e.work_order_id = w.id
+            """;
+
+    enum GridSort {
+        RELEASED_AT("w.released_at"), COMPLETED_AT("r.completed_at"), ITEM_CODE("w.item_code"),
+        QUANTITY("w.quantity");
+
+        private final String column;
+
+        GridSort(String column) {
+            this.column = column;
+        }
+    }
+
+    enum ErpFilter {
+        ALL, PENDING, SENDING, SENT, FAILED, UNTRACKED
+    }
+
     record Order(UUID id, long controlPlanId, String itemCode, int planRevision, int quantity,
                  BigDecimal torqueMin, BigDecimal torqueMax, OffsetDateTime releasedAt) {
         Result recordResult(UUID requestId, BigDecimal torque, OffsetDateTime completedAt) {
@@ -33,6 +56,9 @@ class WorkOrders {
 
     record Summary(UUID id, String itemCode, int planRevision, int quantity, OffsetDateTime releasedAt,
                    boolean completed, String erpStatus) {}
+
+    record GridRow(UUID id, String itemCode, int planRevision, int quantity, OffsetDateTime releasedAt,
+                   boolean completed, OffsetDateTime completedAt, String erpStatus) {}
 
     record Detail(Order order, Result result, ErpOutbox.Delivery erp) {}
 
@@ -92,15 +118,32 @@ class WorkOrders {
     }
 
     List<Summary> list() {
-        return db.sql("""
-                select w.id, w.item_code, w.plan_revision, w.quantity, w.released_at,
-                       r.work_order_id is not null as completed, e.status as erp_status
-                from work_order w
-                left join production_result r on r.work_order_id = w.id
-                left join erp_outbox e on e.work_order_id = w.id
+        return db.sql(ORDER_LIST + """
                 order by w.released_at desc, w.id desc
                 limit 50
                 """).query(Summary.class).list();
+    }
+
+    MesPage<GridRow> page(String itemCode, ErpFilter erp, GridSort sort, SortDirection direction, int page) {
+        var item = itemCode.strip();
+        var itemCondition = item.isEmpty() ? "" : " and w.item_code = :item";
+        var erpCondition = switch (erp) {
+            case ALL -> "";
+            case UNTRACKED -> " and e.status is null";
+            default -> " and e.status = :erp";
+        };
+        var nulls = sort == GridSort.COMPLETED_AT ? " nulls last" : "";
+        var query = db.sql(ORDER_LIST + "where 1 = 1" + itemCondition + erpCondition + """
+                 order by %s %s%s, w.id desc
+                 limit :limit offset :offset
+                """.formatted(sort.column, direction, nulls));
+        if (!item.isEmpty()) {
+            query.param("item", item);
+        }
+        if (erp != ErpFilter.ALL && erp != ErpFilter.UNTRACKED) {
+            query.param("erp", erp.name());
+        }
+        return MesPage.read(query, GridRow.class, page);
     }
 
     @Transactional(readOnly = true)

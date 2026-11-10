@@ -36,16 +36,23 @@ export async function write(path: string, options: RequestInit): Promise<Respons
 
 export function useQuery<T>(path: string) {
   const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<{ data?: T; error?: string }>({});
+  const [result, setResult] = useState<{ path: string; revision: number; data?: T; error?: string }>();
   useEffect(() => {
     const controller = new AbortController();
     api<T>(path, { signal: controller.signal })
-      .then((data) => setResult({ data }))
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ path, revision, data });
+      })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setResult({ error: errorMessage(error) });
+        if (!controller.signal.aborted) setResult({ path, revision, error: errorMessage(error) });
       });
     return () => controller.abort();
   }, [path, revision]);
   const refresh = useCallback(() => setRevision((current) => current + 1), []);
-  return { ...result, refresh };
+  return {
+    data: result?.data,
+    error: result?.error,
+    pending: result?.path !== path || result.revision !== revision,
+    refresh,
+  };
 }

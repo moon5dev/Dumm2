@@ -3,6 +3,8 @@ package dev.moon5.dumm2.mes;
 import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -90,7 +92,7 @@ class PostgresProductionTest {
                     """);
             var upgraded = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                     .schemas("upgrade_test").load();
-            assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(2);
+            assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(4);
             try (var rows = sql.executeQuery("select title from upgrade_test.post")) {
                 assertThat(rows.next()).isTrue();
                 assertThat(rows.getString(1)).isEqualTo("V1 data");
@@ -164,6 +166,26 @@ class PostgresProductionTest {
                 .withHeader("Idempotency-Key", equalTo(eventId.toString())));
         mvc.perform(get("/api/mes/production-results").param("itemCode", "DM-100"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+
+        var completedAt = db.sql("select completed_at from production_result where work_order_id = :id")
+                .param("id", orderId).query(OffsetDateTime.class).single();
+        var reportDay = completedAt.atZoneSameInstant(ZoneId.of("Asia/Seoul")).toLocalDate().toString();
+        mvc.perform(get(ORDERS + "/page").param("itemCode", "DM-100").param("erp", "SENT")
+                        .param("sort", "COMPLETED_AT").param("direction", "ASC"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(orderId.toString()))
+                .andExpect(jsonPath("$.items[0].completedAt").exists())
+                .andExpect(jsonPath("$.hasMore").value(false));
+        var report = "/api/mes/reports/daily-production";
+        mvc.perform(get(report).param("date", reportDay).param("itemCode", "DM-100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.goodQuantity").value(100))
+                .andExpect(jsonPath("$.totals.erpPendingOrders").value(0));
+        mvc.perform(get(report + "/orders").param("date", reportDay).param("itemCode", "DM-100")
+                        .param("sort", "GOOD_QUANTITY"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].workOrderId").value(orderId.toString()))
+                .andExpect(jsonPath("$.items[0].erpStatus").value("SENT"));
     }
 
     @Test
