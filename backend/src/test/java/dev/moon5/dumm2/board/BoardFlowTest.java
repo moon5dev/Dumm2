@@ -99,7 +99,7 @@ class BoardFlowTest {
     private MockHttpSession login() throws Exception {
         var session = new MockHttpSession();
         mvc.perform(post("/api/login").session(session).header("X-CSRF-TOKEN", csrf(session))
-                        .param("username", "demo").param("password", "dumm2-demo"))
+                        .param("username", "demo").param("password", "test-fixture-password"))
                 .andExpect(status().isNoContent());
         return session;
     }

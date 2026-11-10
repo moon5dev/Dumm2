@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: ${DUMM2_DB_URL:jdbc:postgresql://localhost:5432/dumm2}
+    username: ${DUMM2_DB_USER:dumm2}
+    password: ${DUMM2_DB_PASSWORD:}
+  flyway:
+    enabled: true
+  sql:
+    init:
+      mode: never
+  jpa:
+    defer-datasource-initialization: false
+    hibernate:
+      ddl-auto: validate

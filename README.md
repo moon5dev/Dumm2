@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-브라우저에서 [http://localhost:5173](http://localhost:5173)을 엽니다. Vite가 `/api` 요청을 Spring Boot의 8080 포트로 전달합니다. 로그인은 `demo` / `dumm2-demo`를 사용합니다.
+브라우저에서 [http://localhost:5173](http://localhost:5173)을 엽니다. Vite가 `/api` 요청을 Spring Boot의 8080 포트로 전달합니다. 단독 실행은 기본적으로 읽기 전용입니다. 쓰기 실습은 백엔드에 `DUMM2_DEMO_PASSWORD`를 설정한 뒤 `demo`로 로그인합니다.
 
 프론트 빌드를 포함한 JAR 하나로 실행할 수도 있습니다.
 

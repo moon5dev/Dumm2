@@ -7,8 +7,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 class Attachment {
@@ -26,8 +27,8 @@ class Attachment {
     @Column(nullable = false)
     long byteSize;
 
-    @Lob
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.LONGVARBINARY)
+    @Column(nullable = false, length = 5 * 1024 * 1024)
     byte[] content;
 
     protected Attachment() {}

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { errorMessage, useQuery, write } from './api';
 import { BoardDetail, BoardList, NewPost } from './board/Board';
 import { MesOverview, RunSheet } from './mes/Mes';
+import { WorkOrderDetail, WorkOrderList } from './mes/WorkOrders';
 import './styles.css';
 
 function subscribeToHash(listener: () => void) {
@@ -13,11 +14,12 @@ function subscribeToHash(listener: () => void) {
 function App() {
   const location = useSyncExternalStore(subscribeToHash, () => window.location.hash.slice(1) || '/board');
   const [path, query] = location.split('?');
-  const session = useQuery<{ username: string | null }>('/api/session');
+  const session = useQuery<{ username: string | null; loginEnabled: boolean }>('/api/session');
   const username = session.data?.username;
   const isMes = path.startsWith('/mes');
   const postId = path.match(/^\/board\/(\d+)$/)?.[1];
   const planId = path.match(/^\/mes\/(\d+)$/)?.[1];
+  const orderId = path.match(/^\/mes\/orders\/([0-9a-f-]{36})$/i)?.[1];
 
   let screen;
   if (path === '/board') {
@@ -28,6 +30,10 @@ function App() {
     screen = <BoardDetail key={postId} id={postId} username={username} />;
   } else if (path === '/mes') {
     screen = <MesOverview />;
+  } else if (path === '/mes/orders') {
+    screen = <WorkOrderList username={username} />;
+  } else if (orderId) {
+    screen = <WorkOrderDetail key={orderId} id={orderId} username={username} />;
   } else if (planId) {
     screen = <RunSheet key={planId} id={planId} />;
   } else {
@@ -43,7 +49,9 @@ function App() {
             <a href="#/board" aria-current={!isMes ? 'page' : undefined}>게시판</a>
             <a href="#/mes" aria-current={isMes ? 'page' : undefined}>mini-MES</a>
           </nav>
-          <SessionMenu username={username} refresh={session.refresh} />
+          {session.data && (session.data.loginEnabled
+            ? <SessionMenu username={username} refresh={session.refresh} />
+            : <span className="session session-user">읽기 전용</span>)}
         </div>
       </header>
       <main className="shell">{screen}</main>
@@ -104,7 +112,7 @@ function SessionMenu({ username, refresh }: { username?: string | null; refresh:
       {open && !username && (
         <form className="login-form panel stack" onSubmit={submit}>
           <strong>데모 계정으로 로그인</strong>
-          <p className="muted"><code>demo</code> / <code>dumm2-demo</code></p>
+          <p className="muted">아이디 <code>demo</code>와 실행할 때 설정한 비밀번호를 사용하세요.</p>
           <label>아이디<input name="username" autoComplete="username" required /></label>
           <label>비밀번호<input name="password" type="password" autoComplete="current-password" required /></label>
           <button disabled={busy}>로그인</button>

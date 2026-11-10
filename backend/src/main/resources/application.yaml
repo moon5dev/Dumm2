@@ -2,14 +2,23 @@ server:
   address: 127.0.0.1
 
 spring:
+  application:
+    name: dumm2
   datasource:
     url: jdbc:h2:file:./data/dumm2
     username: sa
     password:
   jpa:
     open-in-view: false
+    defer-datasource-initialization: true
     hibernate:
       ddl-auto: update
+  flyway:
+    enabled: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/migration/V2__production_and_outbox.sql
   servlet:
     multipart:
       max-file-size: 5MB
@@ -18,5 +27,14 @@ spring:
     problemdetails:
       enabled: true
 
+management:
+  otlp:
+    tracing:
+      export:
+        enabled: false
+
 dumm2:
-  demo-password: ${DUMM2_DEMO_PASSWORD:dumm2-demo}
+  demo-password: ${DUMM2_DEMO_PASSWORD:}
+  erp:
+    enabled: ${DUMM2_ERP_ENABLED:false}
+    base-url: ${DUMM2_ERP_BASE_URL:http://127.0.0.1:8089}

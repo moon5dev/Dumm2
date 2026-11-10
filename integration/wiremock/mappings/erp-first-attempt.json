@@ -1,0 +1,8 @@
+{
+  "scenarioName": "ERP transient outage",
+  "requiredScenarioState": "Started",
+  "newScenarioState": "Available",
+  "priority": 5,
+  "request": { "method": "POST", "urlPath": "/production-results" },
+  "response": { "status": 503 }
+}

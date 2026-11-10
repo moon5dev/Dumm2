@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.List;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -23,9 +24,11 @@ class PostController {
     record Created(long id) {}
 
     private final PostService posts;
+    private final AttachmentMetrics metrics;
 
-    PostController(PostService posts) {
+    PostController(PostService posts, AttachmentMetrics metrics) {
         this.posts = posts;
+        this.metrics = metrics;
     }
 
     @GetMapping
@@ -43,7 +46,9 @@ class PostController {
     ResponseEntity<Created> create(@Valid @ModelAttribute PostForm form,
                                    @RequestParam(required = false) List<MultipartFile> files,
                                    Principal principal) throws IOException {
-        long id = posts.create(form, files == null ? List.of() : files, principal.getName());
+        List<MultipartFile> uploads = files == null ? List.of() : files;
+        long id = posts.create(form, uploads, principal.getName());
+        metrics.uploaded(uploads.stream().mapToLong(MultipartFile::getSize).sum());
         return ResponseEntity.created(URI.create("/api/board/posts/" + id)).body(new Created(id));
     }
 
@@ -60,11 +65,15 @@ class PostController {
     }
 
     @GetMapping("/{id}/attachments/{attachmentId}")
-    ResponseEntity<byte[]> download(@PathVariable long id, @PathVariable long attachmentId) {
+    ResponseEntity<byte[]> download(@PathVariable long id, @PathVariable long attachmentId,
+                                    HttpServletRequest request) {
         var file = posts.download(id, attachmentId);
         var disposition = ContentDisposition.attachment()
                 .filename(file.name(), StandardCharsets.UTF_8)
                 .build();
+        if (request.getMethod().equals("GET")) {
+            metrics.downloadPrepared(file.content().length);
+        }
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)

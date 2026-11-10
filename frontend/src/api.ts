@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 type CsrfToken = { headerName: string; token: string };
 
@@ -46,5 +46,6 @@ export function useQuery<T>(path: string) {
       });
     return () => controller.abort();
   }, [path, revision]);
-  return { ...result, refresh: () => setRevision((current) => current + 1) };
+  const refresh = useCallback(() => setRevision((current) => current + 1), []);
+  return { ...result, refresh };
 }

@@ -7,7 +7,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
@@ -21,6 +20,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/index.html", "/assets/**", "/api/session", "/api/csrf", "/error")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/prometheus").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/board/**", "/api/mes/**").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/api/board/**", "/api/mes/**").permitAll()
                         .anyRequest().authenticated())
@@ -44,10 +44,11 @@ class SecurityConfig {
     }
 
     @Bean
-    UserDetailsService demoUser(@Value("${dumm2.demo-password}") String password, PasswordEncoder encoder) {
-        return new InMemoryUserDetailsManager(User.withUsername("demo")
-                .password(encoder.encode(password))
-                .roles("USER")
-                .build());
+    InMemoryUserDetailsManager demoUser(@Value("${dumm2.demo-password}") String password, PasswordEncoder encoder) {
+        var users = new InMemoryUserDetailsManager();
+        if (!password.isBlank()) {
+            users.createUser(User.withUsername("demo").password(encoder.encode(password)).roles("USER").build());
+        }
+        return users;
     }
 }

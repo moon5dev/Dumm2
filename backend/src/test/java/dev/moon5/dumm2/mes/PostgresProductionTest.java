@@ -1,0 +1,215 @@
+package dev.moon5.dumm2.mes;
+
+import java.nio.charset.StandardCharsets;
+import java.sql.DriverManager;
+import java.time.Duration;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.WireMock;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.PostgreSQLContainer;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@Tag("postgres")
+@ActiveProfiles("postgres")
+@SpringBootTest(properties = {"dumm2.erp.enabled=true", "dumm2.erp.poll-delay=100"})
+@AutoConfigureMockMvc
+@Import(PostgresProductionTest.Containers.class)
+class PostgresProductionTest {
+    private static final String ORDERS = "/api/mes/work-orders";
+    private static final WireMockServer ERP = new WireMockServer(0);
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Containers {
+        @Bean
+        @ServiceConnection
+        PostgreSQLContainer<?> postgres() {
+            return new PostgreSQLContainer<>("postgres:17-alpine");
+        }
+    }
+
+    @Autowired PostgreSQLContainer<?> postgres;
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcClient db;
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry properties) {
+        ERP.start();
+        properties.add("dumm2.erp.base-url", ERP::baseUrl);
+    }
+
+    @AfterAll
+    static void stopErp() {
+        ERP.stop();
+    }
+
+    @Test
+    void upgradesV1WithExistingData() throws Exception {
+        var initial = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .schemas("upgrade_test").target("1").load();
+        assertThat(initial.migrate().migrationsExecuted).isEqualTo(1);
+
+        try (var connection = DriverManager.getConnection(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+             var sql = connection.createStatement()) {
+            sql.executeUpdate("""
+                    insert into upgrade_test.post(version, title, body, author, created_at)
+                    values (0, 'V1 data', 'kept through migration', 'demo', current_timestamp)
+                    """);
+            var upgraded = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                    .schemas("upgrade_test").load();
+            assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(2);
+            try (var rows = sql.executeQuery("select title from upgrade_test.post")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo("V1 data");
+            }
+        }
+    }
+
+    @Test
+    void preservesPinnedSpecAndRetriesSameEventAfterTimeoutAndHttpFailure() throws Exception {
+        ERP.stubFor(WireMock.post(urlEqualTo("/production-results")).inScenario("outage")
+                .whenScenarioStateIs("Started").willSetStateTo("Unavailable")
+                .willReturn(aResponse().withStatus(202).withFixedDelay(3500)));
+        ERP.stubFor(WireMock.post(urlEqualTo("/production-results")).inScenario("outage")
+                .whenScenarioStateIs("Unavailable").willReturn(aResponse().withStatus(503)));
+        var session = login();
+        var csrf = csrf(session);
+        long plan = db.sql("select id from control_plan where item_code = 'DM-100' and revision = 1")
+                .query(Long.class).single();
+        long draft = db.sql("select id from control_plan where item_code = 'DM-100' and revision = 2")
+                .query(Long.class).single();
+
+        mvc.perform(post(ORDERS).session(session).header("X-CSRF-TOKEN", csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"controlPlanId\":" + draft + ",\"quantity\":100}"))
+                .andExpect(status().isConflict());
+        var response = mvc.perform(post(ORDERS).session(session).header("X-CSRF-TOKEN", csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"controlPlanId\":" + plan + ",\"quantity\":100}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        var orderId = UUID.fromString(json.readTree(response).path("id").asText());
+
+        db.sql("update control_plan set status = 'APPROVED' where id = :id").param("id", draft).update();
+        var completion = ORDERS + "/" + orderId + "/completion";
+        var requestId = UUID.randomUUID();
+        var payload = "{\"requestId\":\"" + requestId + "\",\"torque\":0.32}";
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> complete(start, completion, session, csrf, payload));
+            var second = pool.submit(() -> complete(start, completion, session, csrf, payload));
+            start.countDown();
+            assertThat(first.get(8, TimeUnit.SECONDS)).isEqualTo(second.get(8, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+            db.sql("update control_plan set status = 'DRAFT' where id = :id").param("id", draft).update();
+        }
+        mvc.perform(post(completion).session(session).header("X-CSRF-TOKEN", csrf)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload.replace("0.32", "0.40")))
+                .andExpect(status().isConflict());
+
+        var eventId = db.sql("select id from erp_outbox where work_order_id = :id")
+                .param("id", orderId).query(UUID.class).single();
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
+                assertThat(deliveryStatus(eventId)).isEqualTo("FAILED"));
+        mvc.perform(get(ORDERS + "/" + orderId))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.order.planRevision").value(1))
+                .andExpect(jsonPath("$.result.goodQuantity").value(100))
+                .andExpect(jsonPath("$.erp.attempts").value(3));
+        ERP.verify(3, postRequestedFor(urlEqualTo("/production-results"))
+                .withHeader("Idempotency-Key", equalTo(eventId.toString())));
+
+        ERP.resetMappings();
+        ERP.stubFor(WireMock.post(urlEqualTo("/production-results")).willReturn(aResponse().withStatus(202)));
+        mvc.perform(post(ORDERS + "/" + orderId + "/erp-retry").session(session).header("X-CSRF-TOKEN", csrf))
+                .andExpect(status().isNoContent());
+        await().atMost(Duration.ofSeconds(6)).untilAsserted(() ->
+                assertThat(deliveryStatus(eventId)).isEqualTo("SENT"));
+        ERP.verify(4, postRequestedFor(urlEqualTo("/production-results"))
+                .withHeader("Idempotency-Key", equalTo(eventId.toString())));
+        mvc.perform(get("/api/mes/production-results").param("itemCode", "DM-100"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void storesAndReadsBoardAttachmentOnPostgres() throws Exception {
+        var session = login();
+        var csrf = csrf(session);
+        var bytes = "PostgreSQL 파일".getBytes(StandardCharsets.UTF_8);
+        var file = new MockMultipartFile("files", "실적.txt", "text/plain", bytes);
+        var location = mvc.perform(multipart("/api/board/posts").file(file).session(session)
+                        .param("title", "PG attachment").param("body", "sample")
+                        .header("X-CSRF-TOKEN", csrf))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        var detail = mvc.perform(get(location)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long attachmentId = json.readTree(detail).at("/attachments/0/id").asLong();
+        mvc.perform(get(location + "/attachments/" + attachmentId))
+                .andExpect(status().isOk()).andExpect(content().bytes(bytes));
+        mvc.perform(delete(location).session(session).header("X-CSRF-TOKEN", csrf))
+                .andExpect(status().isNoContent());
+    }
+
+    private String complete(CountDownLatch start, String url, MockHttpSession session, String csrf, String payload)
+            throws Exception {
+        start.await();
+        return mvc.perform(post(url).session(session).header("X-CSRF-TOKEN", csrf)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.goodQuantity").value(100))
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private String deliveryStatus(UUID eventId) {
+        return db.sql("select status from erp_outbox where id = :id").param("id", eventId)
+                .query(String.class).single();
+    }
+
+    private MockHttpSession login() throws Exception {
+        var session = new MockHttpSession();
+        mvc.perform(post("/api/login").session(session).header("X-CSRF-TOKEN", csrf(session))
+                        .param("username", "demo").param("password", "test-fixture-password"))
+                .andExpect(status().isNoContent());
+        return session;
+    }
+
+    private String csrf(MockHttpSession session) throws Exception {
+        var response = mvc.perform(get("/api/csrf").session(session)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(response).path("token").asText();
+    }
+}

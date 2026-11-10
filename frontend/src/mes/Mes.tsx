@@ -22,6 +22,7 @@ export function MesOverview() {
     <>
       <div className="page-heading">
         <div><p className="eyebrow">MANUFACTURING PATTERNS</p><h1>mini-MES</h1><p className="muted">두 품목이 같은 라우팅을 쓰면서도 관리 기준을 다르게 가질 수 있어요.</p></div>
+        <a className="button" href="#/mes/orders">작업지시·실적</a>
       </div>
       <section className="panel stack">
         <h2>품목별 관리계획서</h2>

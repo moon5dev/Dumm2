@@ -4,11 +4,18 @@ spring:
     username: sa
   jpa:
     open-in-view: false
+    defer-datasource-initialization: true
     hibernate:
       ddl-auto: create-drop
+  flyway:
+    enabled: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/migration/V2__production_and_outbox.sql
   mvc:
     problemdetails:
       enabled: true
 
 dumm2:
-  demo-password: dumm2-demo
+  demo-password: test-fixture-password
