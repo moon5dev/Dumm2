@@ -1,0 +1,70 @@
+name: Dumm2 CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan Git history for secrets
+        run: |
+          docker run --rm --network none \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            -v "$PWD/.git:/repo/.git:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --no-banner --redact=100 --log-opts=HEAD /repo
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Unit, H2 and PostgreSQL tests
+        working-directory: backend
+        run: ./gradlew --no-daemon test postgresTest bootJar
+      - name: Start the Compose stack
+        run: |
+          (umask 077; printf 'DUMM2_DB_PASSWORD=%s\nDUMM2_DEMO_PASSWORD=\n' "$(openssl rand -hex 24)" > .env)
+          docker compose up --build -d
+      - name: Check the app, metrics and Grafana
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/api/mes/control-plans >/dev/null &&
+               curl -fsS http://127.0.0.1:8080/api/session | jq -e '.loginEnabled == false' >/dev/null &&
+               curl -fsS http://127.0.0.1:3000/api/dashboards/uid/dumm2-board >/dev/null &&
+               curl -fsS -G http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="dumm2"}' |
+                 jq -e '.data.result[0].value[1] == "1"' >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Run the production history smoke load
+        run: |
+          docker compose exec -T postgres psql -U dumm2 -d dumm2 < performance/seed.sql
+          docker compose --profile load run --rm --no-deps -e VUS=2 -e DURATION=5s k6
+      - name: Print service logs on failure
+        if: failure()
+        run: test ! -f .env || docker compose logs --tail=120
+      - name: Stop the CI stack
+        if: always()
+        run: test ! -f .env || docker compose --profile load down --volumes
