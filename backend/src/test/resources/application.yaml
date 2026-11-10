@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:dumm2-test;DB_CLOSE_DELAY=-1
+    username: sa
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop
+  mvc:
+    problemdetails:
+      enabled: true
+
+dumm2:
+  demo-password: dumm2-demo
