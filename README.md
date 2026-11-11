@@ -2,7 +2,16 @@
 
 게시판과 mini-MES를 한 앱에서 실행하는 웹 개발 예제입니다. React + TypeScript 화면과 Spring Boot 백엔드가 REST API로 연결됩니다. 단독 실행은 H2를 사용하고, Compose 실습은 PostgreSQL과 Flyway를 사용합니다.
 
-처음이라면 [신입 엔지니어 온보딩](docs/onboarding.md)에서 20분 실습 하나를 골라 시작하세요. 회사에서 실행 환경이 없을 때는 코드와 테스트만 읽어도 따라갈 수 있습니다.
+처음에는 아래 화면 실습부터 따라가세요. 한 건을 완료하고 ERP를 잠시 멈춰보면, 생산실적 저장과 ERP 전송이 각각 무엇인지 확인할 수 있습니다. 실행 환경이 없을 때는 [온보딩](docs/onboarding.md)에서 코드와 테스트를 따라갑니다.
+
+## 첫 화면 실습
+
+1. [앱 모니터링](#앱-모니터링)의 절차로 루트 `.env`에 DB 비밀번호와 데모 로그인 비밀번호를 준비하고 `docker compose up --build -d`를 실행합니다.
+2. `docker compose ps`에서 `postgres`의 `healthy`와 `app`의 `Up`을 확인합니다. 브라우저에서는 [8080 작업지시 화면](http://127.0.0.1:8080/#/mes/orders)을 열고 `demo`로 로그인합니다.
+3. DM-100 Rev. 1 작업지시 두 건을 각각 100개 발행합니다. 한 건은 토크 `0.320`, 다른 한 건은 `0.200`으로 **실적 등록**하고 양품·불량 수량을 비교합니다. [버튼과 예상 결과](docs/production-lab.md#정상-흐름을-화면에서-확인하기)
+4. 두 건 모두 **ERP 전송 완료**가 되는 것을 확인한 뒤, 모의 ERP를 멈추고 새 작업을 완료합니다. **작업지시 완료 · ERP 실패**를 확인하고 ERP를 복구해 같은 실적을 재전송합니다. [ERP 실패와 복구](docs/production-lab.md#2-erp-실패와-복구)
+
+기본 모의 ERP는 첫 발송에 한 번 503을 반환한 뒤 정상 응답합니다. 앱이 자동 재시도하므로 평소에는 **ERP 전송 완료**가 됩니다. 실패 상태를 관찰하려면 4번처럼 장애를 직접 만들어야 합니다.
 
 ## 문제로 찾아보기
 
@@ -17,6 +26,13 @@
 | 작업지시를 정렬했는데 현재 페이지 안에서만 순서가 바뀐다 | [MES 그리드와 서버 페이지 처리](docs/lessons/04-mes-grid.md) |
 
 ## 실행
+
+아래 두 터미널 실행은 프론트를 수정할 때 쓰는 개발 환경입니다. Docker로 첫 수업을 진행한다면 [앱 모니터링](#앱-모니터링) 절차를 사용합니다.
+
+| 실행 방식 | 브라우저 주소 | 화면과 API |
+|---|---|---|
+| Docker Compose | `http://127.0.0.1:8080` | Spring Boot가 빌드된 React 화면과 API를 제공합니다. PostgreSQL·모의 ERP·모니터링이 함께 실행됩니다. |
+| `bootRun`과 `npm run dev` | `http://localhost:5173` | Vite가 화면을 제공하고 API 요청을 8080의 Spring Boot로 전달합니다. 기본 단독 실행은 H2를 사용합니다. |
 
 JDK 17과 Node.js 22.12 이상을 사용합니다. 아래 명령은 저장소 루트에서 실행합니다. macOS에서 기본 Java가 다르면 먼저 `export JAVA_HOME="$(/usr/libexec/java_home -v 17)"`을 실행합니다.
 
@@ -50,6 +66,8 @@ JAR 실행 후에는 [http://127.0.0.1:8080](http://127.0.0.1:8080)을 엽니다
 
 Docker Compose로 앱, PostgreSQL, WireMock ERP, Prometheus, Grafana, Tempo를 함께 실행합니다. 처음에는 저장소 루트에 로컬 비밀번호를 생성합니다. `.env`는 Git과 Docker 빌드 컨텍스트에서 제외되며, 실행할 때만 필요한 컨테이너에 secret 파일로 전달됩니다.
 
+아래 생성 명령은 Bash 기준입니다. Windows에서는 Git Bash에서 실행하거나, 루트 `.env`에 `DUMM2_DB_PASSWORD`와 `DUMM2_DEMO_PASSWORD`를 서로 다른 비밀번호로 직접 설정합니다.
+
 ```bash
 if [ ! -e .env ]; then
   (umask 077
@@ -65,6 +83,13 @@ docker compose up --build -d
 ```
 
 아이디는 `demo`이고 비밀번호는 로컬 `.env`의 `DUMM2_DEMO_PASSWORD` 값입니다. 읽기 전용으로 실행하려면 `DUMM2_DEMO_PASSWORD=`처럼 키를 두고 값을 비웁니다. 기존 PostgreSQL 볼륨의 비밀번호를 바꿀 때는 [로컬 비밀번호 교체](docs/production-lab.md#로컬-비밀번호-교체)를 따릅니다.
+
+| 시작할 때 보이는 상태 | 확인할 곳 |
+|---|---|
+| WireMock 등은 실행됐는데 `app`이 뜨지 않는다 | `docker compose ps -a app postgres`와 `docker compose logs --tail=60 app postgres`를 확인합니다. 앱은 PostgreSQL의 healthy 상태를 기다립니다. |
+| PostgreSQL이 비밀번호 오류로 시작에 실패한다 | `.env`의 `DUMM2_DB_PASSWORD`를 확인합니다. 기존 DB 볼륨을 쓰면 처음 설정한 DB 계정 비밀번호와 맞춰야 합니다. |
+| 화면에 **읽기 전용**이 뜬다 | 앱이 데모 비밀번호 없이 실행된 상태입니다. `.env`에 `DUMM2_DEMO_PASSWORD` 값을 넣고 `docker compose up -d --no-deps --force-recreate app`을 실행한 뒤 새로고침합니다. |
+| 8080 포트가 이미 사용 중이라고 나온다 | 로컬 `bootRun`이 켜져 있는지 확인하고 해당 터미널에서 종료한 뒤 `docker compose up -d app`을 다시 실행합니다. |
 
 - [Dumm2](http://127.0.0.1:8080)에서 게시판과 mini-MES의 관리계획서·런시트를 열어 요청을 발생시킵니다.
 - [Grafana 대시보드](http://127.0.0.1:3000/d/dumm2-board/dumm2)에서 앱 전체의 요청량, p95 응답 시간, 4xx·5xx를 확인합니다. 상단 **HTTP 범위**에서 게시판 또는 mini-MES만 볼 수 있습니다. JVM 힙과 DB 커넥션은 앱 공용 지표이고, 첨부파일 전송량은 게시판 지표로 별도 표시합니다.
@@ -114,6 +139,6 @@ PostgreSQL 마이그레이션, ERP 실패·복구, Tempo 추적, 5만 건 조회
 
 상단 **테마**에서 라이트·다크와 네 가지 강조색을 고를 수 있습니다. 설정은 현재 브라우저에 저장됩니다. 인쇄에는 밝은 종이용 스타일이 적용됩니다.
 
-## 다음에 만들 것
+## 1년 실습 순서
 
-[Dumm2 10년 로드맵](docs/roadmap.md)에 제조 IT와 Java 백엔드 경험을 함께 쌓을 수 있는 구현 순서와 확인할 실패 사례를 정리했습니다.
+지금 실행할 수 있는 작업지시·실적과 ERP 재전송부터 따라가고, LOT·재고·설비 수집·장애 복구를 월별로 실습합니다. [Dumm2 1년 실습 로드맵](docs/roadmap.md)
