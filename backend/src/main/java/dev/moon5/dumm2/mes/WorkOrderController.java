@@ -34,11 +34,6 @@ class WorkOrderController {
         this.observations = observations;
     }
 
-    @GetMapping("/work-orders")
-    List<WorkOrders.Summary> list() {
-        return orders.list();
-    }
-
     @GetMapping("/work-orders/page")
     MesPage<WorkOrders.GridRow> page(
             @RequestParam(defaultValue = "") @Size(max = 255) String itemCode,

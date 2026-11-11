@@ -15,6 +15,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -83,8 +86,7 @@ class PostgresProductionTest {
 
     @Test
     void upgradesV1WithExistingData() throws Exception {
-        var initial = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                .schemas("upgrade_test").target("1").load();
+        var initial = migrations("upgrade_test").target("1").load();
         assertThat(initial.migrate().migrationsExecuted).isEqualTo(1);
 
         try (var connection = DriverManager.getConnection(
@@ -94,12 +96,60 @@ class PostgresProductionTest {
                     insert into upgrade_test.post(version, title, body, author, created_at)
                     values (0, 'V1 data', 'kept through migration', 'demo', current_timestamp)
                     """);
-            var upgraded = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                    .schemas("upgrade_test").load();
-            assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(5);
+            var upgraded = migrations("upgrade_test").load();
+            assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(6);
             try (var rows = sql.executeQuery("select title from upgrade_test.post")) {
                 assertThat(rows.next()).isTrue();
                 assertThat(rows.getString(1)).isEqualTo("V1 data");
+            }
+        }
+    }
+
+    @Test
+    void backfillsCharacteristicCodesAndRollsBackOnAnUnknownPointName() throws Exception {
+        try (var connection = DriverManager.getConnection(
+                postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+             var sql = connection.createStatement()) {
+            for (var schema : List.of("characteristic_known", "characteristic_unknown")) {
+                migrations(schema).target("6").load().migrate();
+                sql.execute("""
+                        set search_path to %s;
+                        insert into routing(id, code, revision) values (1, 'RT-FAN', 1);
+                        insert into routing_step(id, routing_id, step_no, name, work_center)
+                        values (1, 1, 30, 'PCB 체결', 'WC-ASM'), (2, 1, 40, '완성품 검사', 'WC-EOL');
+                        insert into control_plan(id, item_code, item_name, revision, routing_id, status)
+                        values (1, 'DM-100', '표준형 팬 모터', 1, 1, 'APPROVED');
+                        insert into control_point(plan_id, step_id, name, lower_limit, upper_limit, unit, method)
+                        values (1, 1, '체결 토크', 0.30, 0.45, 'N·m', '토크 렌치'),
+                               (1, 2, '회전수', 2600, 3000, 'rpm', 'EOL 검사기');
+                        reset search_path;
+                        """.formatted(schema));
+            }
+            sql.execute("""
+                    insert into characteristic_unknown.control_point(plan_id, step_id, name, lower_limit, upper_limit, unit, method)
+                    values (1, 2, '소음', 0, 40, 'dB', '소음계')
+                    """);
+
+            assertThat(migrations("characteristic_known").load().migrate().migrationsExecuted).isEqualTo(1);
+            try (var rows = sql.executeQuery(
+                    "select characteristic from characteristic_known.control_point order by step_id")) {
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo("TORQUE");
+                assertThat(rows.next()).isTrue();
+                assertThat(rows.getString(1)).isEqualTo("SPEED");
+            }
+
+            // PostgreSQL은 DDL도 트랜잭션 안에서 되돌린다. V7은 절반만 적용되지 않고 V6 상태로 남는다.
+            var unknown = migrations("characteristic_unknown").load();
+            assertThatThrownBy(unknown::migrate).isInstanceOf(FlywayException.class);
+            assertThat(unknown.info().current().getVersion().getVersion()).isEqualTo("6");
+            try (var columns = sql.executeQuery("""
+                    select count(*) from information_schema.columns
+                    where table_schema = 'characteristic_unknown' and table_name = 'control_point'
+                      and column_name = 'characteristic'
+                    """)) {
+                assertThat(columns.next()).isTrue();
+                assertThat(columns.getInt(1)).isZero();
             }
         }
     }
@@ -135,9 +185,10 @@ class PostgresProductionTest {
         assertThat(receiveOrder(session, csrf, payload.replace("75", "76")).getStatus()).isEqualTo(409);
         assertThat(receiveOrder(session, csrf, payload.replace("DM-200", "DM-100")).getStatus()).isEqualTo(409);
         assertThat(receiveOrder(session, csrf, payload.replace("75", "75.5")).getStatus()).isEqualTo(400);
+        // 작업지시는 ERP 오더 접수로만 열린다. MES에는 지시를 직접 만드는 경로가 없다.
         mvc.perform(post(ORDERS).session(session).header("X-CSRF-TOKEN", csrf)
                         .contentType(MediaType.APPLICATION_JSON).content(payload))
-                .andExpect(status().isMethodNotAllowed());
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -197,7 +248,8 @@ class PostgresProductionTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.order.planRevision").value(1))
                 .andExpect(jsonPath("$.order.erpOrderNumber").value("ERP-PINNED"))
                 .andExpect(jsonPath("$.result.goodQuantity").value(100))
-                .andExpect(jsonPath("$.erp.attempts").value(3));
+                .andExpect(jsonPath("$.erp.attempts").value(3))
+                .andExpect(jsonPath("$.erpPublishing").value(true));
         ERP.verify(3, postRequestedFor(urlEqualTo("/production-results"))
                 .withHeader("Idempotency-Key", equalTo(eventId.toString())));
 
@@ -271,6 +323,11 @@ class PostgresProductionTest {
     private String deliveryStatus(UUID eventId) {
         return db.sql("select status from erp_outbox where id = :id").param("id", eventId)
                 .query(String.class).single();
+    }
+
+    private FluentConfiguration migrations(String schema) {
+        return Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .schemas(schema).locations("classpath:db/migration", "classpath:db/vendor/postgresql");
     }
 
     private MockHttpSession login() throws Exception {

@@ -15,7 +15,7 @@ class MesService {
     record Plan(long id, String itemCode, String itemName, int revision, ControlPlan.Status status,
                 String routingCode, int routingRevision) {}
 
-    record Point(String name, BigDecimal lower, BigDecimal upper, String unit, String method) {}
+    record Point(ControlPoint.Characteristic characteristic, String name, BigDecimal lower, BigDecimal upper, String unit, String method) {}
 
     record Step(int number, String name, String workCenter, List<Point> points) {}
 
@@ -53,6 +53,6 @@ class MesService {
     }
 
     private Point point(ControlPoint point) {
-        return new Point(point.name, point.lowerLimit, point.upperLimit, point.unit, point.method);
+        return new Point(point.characteristic, point.name, point.lowerLimit, point.upperLimit, point.unit, point.method);
     }
 }

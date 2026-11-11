@@ -15,7 +15,7 @@ async function request(path: string, options?: RequestInit): Promise<Response> {
       401: '로그인 정보를 확인해 주세요.',
       403: '이 작업을 수행할 권한이 없습니다.',
       404: '요청한 데이터를 찾을 수 없습니다.',
-      413: '첨부파일은 1개당 5MB까지 등록할 수 있습니다.',
+      413: '요청 크기가 허용 범위를 넘었습니다.',
     };
     throw new Error(problem?.detail ?? fallback[response.status] ?? '요청에 실패했습니다.');
   }

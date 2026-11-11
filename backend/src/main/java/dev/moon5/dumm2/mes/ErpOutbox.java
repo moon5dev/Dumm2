@@ -5,6 +5,9 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -21,10 +24,23 @@ class ErpOutbox {
 
     record Claim(UUID id, UUID token, int attempts, String erpOrderNumber, WorkOrders.Result result) {}
 
-    private final JdbcClient db;
+    private static final Logger log = LoggerFactory.getLogger(ErpOutbox.class);
 
-    ErpOutbox(JdbcClient db) {
+    private final JdbcClient db;
+    private final boolean publishing;
+
+    ErpOutbox(JdbcClient db, @Value("${dumm2.erp.enabled:false}") boolean publishing) {
         this.db = db;
+        this.publishing = publishing;
+        if (!publishing) {
+            // 실적은 계속 Outbox에 쌓이지만 이 인스턴스는 ERP로 보내지 않는다. 화면에서도 같은 사실을 알린다.
+            log.warn("ERP publisher is disabled (dumm2.erp.enabled=false); completed results stay PENDING in the outbox");
+        }
+    }
+
+    /** 이 인스턴스가 Outbox를 읽어 ERP로 발송하는지 여부. */
+    boolean publishing() {
+        return publishing;
     }
 
     void enqueue(WorkOrders.Result result) {

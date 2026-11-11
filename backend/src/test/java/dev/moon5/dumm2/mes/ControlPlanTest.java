@@ -41,6 +41,15 @@ class ControlPlanTest {
     }
 
     @Test
+    void identifiesPointsByCharacteristicNotDisplayName() {
+        plan.addPoint(assembly, ControlPoint.Characteristic.TORQUE, "Tightening torque", MIN, MAX, "N·m", "토크 렌치");
+
+        assertThatIllegalArgumentException().isThrownBy(() -> addTorque(assembly, MIN, MAX));
+        assertThat(plan.pointsOf(ControlPoint.Characteristic.TORQUE)).hasSize(1);
+        assertThat(plan.pointsOf(ControlPoint.Characteristic.SPEED)).isEmpty();
+    }
+
+    @Test
     void freezesControlPointsAfterApproval() {
         addTorque(assembly, MIN, MAX);
         var anotherStep = routing.addStep(40, "완성품 검사", "WC-EOL");
@@ -53,6 +62,6 @@ class ControlPlanTest {
     }
 
     private void addTorque(RoutingStep step, BigDecimal min, BigDecimal max) {
-        plan.addPoint(step, "체결 토크", min, max, "N·m", "토크 렌치");
+        plan.addPoint(step, ControlPoint.Characteristic.TORQUE, "체결 토크", min, max, "N·m", "토크 렌치");
     }
 }

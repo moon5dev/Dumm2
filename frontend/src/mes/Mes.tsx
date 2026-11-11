@@ -17,7 +17,9 @@ type Plan = {
   routingCode: string;
   routingRevision: number;
 };
-type Point = { name: string; lower: number; upper: number; unit: string; method: string };
+type Point = {
+  characteristic: 'TORQUE' | 'SPEED'; name: string; lower: number; upper: number; unit: string; method: string;
+};
 type Step = { number: number; name: string; workCenter: string; points: Point[] };
 type Sheet = { plan: Plan; steps: Step[] };
 
@@ -105,12 +107,12 @@ export function RunSheet({ id }: { id: string }) {
               <thead><tr><th scope="col">순번</th><th scope="col">공정 / 작업장</th><th scope="col">관리 항목</th><th scope="col">규격</th><th scope="col">측정 방법</th></tr></thead>
               <tbody>{data.steps.map((step) => step.points.length ? (
                 step.points.map((point, index) => (
-                  <tr key={`${step.number}-${point.name}`}>
+                  <tr key={`${step.number}-${point.characteristic}`}>
                     {index === 0 && <>
                       <td rowSpan={step.points.length}>{step.number}</td>
                       <td rowSpan={step.points.length}>{step.name}<br /><small>{step.workCenter}</small></td>
                     </>}
-                    <td>{point.name}</td><td>{point.lower} ~ {point.upper} {point.unit}</td><td>{point.method}</td>
+                    <td>{point.name}<br /><small>{point.characteristic}</small></td><td>{point.lower} ~ {point.upper} {point.unit}</td><td>{point.method}</td>
                   </tr>
                 ))
               ) : (

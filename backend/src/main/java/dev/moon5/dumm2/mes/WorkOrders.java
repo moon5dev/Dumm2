@@ -58,13 +58,10 @@ class WorkOrders {
         }
     }
 
-    record Summary(UUID id, String itemCode, int planRevision, int quantity, OffsetDateTime releasedAt,
-                   boolean completed, String erpStatus) {}
-
     record GridRow(UUID id, String itemCode, int planRevision, int quantity, OffsetDateTime releasedAt,
                    boolean completed, OffsetDateTime completedAt, String erpStatus, String erpOrderNumber) {}
 
-    record Detail(Order order, Result result, ErpOutbox.Delivery erp) {}
+    record Detail(Order order, Result result, ErpOutbox.Delivery erp, boolean erpPublishing) {}
 
     record Receipt(Order order, boolean created) {}
 
@@ -110,9 +107,10 @@ class WorkOrders {
         var plan = plans.findFirstByItemCodeAndStatusOrderByRevisionDesc(itemCode, ControlPlan.Status.APPROVED)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                         "해당 품목의 승인된 관리계획서를 찾을 수 없습니다."));
-        var torque = plan.points.stream().filter(point -> point.name.equals("체결 토크")).toList();
+        // 이름이 아닌 특성 코드로 찾는다. 이 예제는 토크 하나로 지시 수량 전체를 판정한다.
+        var torque = plan.pointsOf(ControlPoint.Characteristic.TORQUE);
         if (torque.size() != 1) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "체결 토크 기준이 하나인 계획서가 필요합니다.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "토크(TORQUE) 기준이 하나인 관리계획서가 필요합니다.");
         }
 
         var order = new Order(UUID.randomUUID(), plan.id, plan.itemCode, plan.revision, quantity,
@@ -150,13 +148,6 @@ class WorkOrders {
         return result;
     }
 
-    List<Summary> list() {
-        return db.sql(ORDER_LIST + """
-                order by w.released_at desc, w.id desc
-                limit 50
-                """).query(Summary.class).list();
-    }
-
     MesPage<GridRow> page(String itemCode, ErpFilter erp, GridSort sort, SortDirection direction, int page) {
         var item = itemCode.strip();
         var itemCondition = item.isEmpty() ? "" : " and w.item_code = :item";
@@ -184,7 +175,7 @@ class WorkOrders {
         var order = db.sql("select * from work_order where id = :id")
                 .param("id", id).query(Order.class).optional().orElseThrow(WorkOrders::missingOrder);
         var result = result(id);
-        return new Detail(order, result, result == null ? null : outbox.delivery(id));
+        return new Detail(order, result, result == null ? null : outbox.delivery(id), outbox.publishing());
     }
 
     List<Result> history(String itemCode, OffsetDateTime since, int limit) {

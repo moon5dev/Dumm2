@@ -102,6 +102,7 @@ button:disabled { opacity: 0.65; cursor: wait; }
 .site-header :focus-visible { outline-color: var(--accent-dark); }
 .empty { padding: 1rem; border-radius: 0.35rem; background: var(--canvas); color: var(--muted); }
 .error { padding: 0.65rem; border-radius: 0.35rem; background: var(--danger-bg); color: var(--danger-ink); }
+.notice { padding: 0.65rem; border-radius: 0.35rem; background: var(--draft-bg); color: var(--draft-ink); }
 
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }

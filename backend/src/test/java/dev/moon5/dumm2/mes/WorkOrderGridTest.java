@@ -19,8 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 class WorkOrderGridTest {
-    private static final String ORDERS = "/api/mes/work-orders";
-    private static final String PAGE = ORDERS + "/page";
+    private static final String PAGE = "/api/mes/work-orders/page";
     private static final OffsetDateTime RELEASED = OffsetDateTime.parse("2030-05-16T15:00:00Z");
 
     @Autowired MockMvc mvc;
@@ -39,10 +38,6 @@ class WorkOrderGridTest {
             order("DM-100", quantity, RELEASED.plusMinutes(quantity));
         }
 
-        mvc.perform(get(ORDERS)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(50))
-                .andExpect(jsonPath("$[0].quantity").value(52))
-                .andExpect(jsonPath("$[0].completedAt").doesNotHaveJsonPath());
         mvc.perform(get(PAGE).param("sort", "QUANTITY").param("direction", "ASC"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(20))
@@ -83,6 +78,16 @@ class WorkOrderGridTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(first.toString()))
                 .andExpect(jsonPath("$.items[2].id").value(uncompleted.toString()));
+    }
+
+    @Test
+    void detailTellsWhenThisInstanceDoesNotPublishToErp() throws Exception {
+        // 기본 단독 실행과 같이 dumm2.erp.enabled가 없으면 실적은 남지만 ERP 발송기는 뜨지 않는다.
+        var id = order("DM-100", 1, RELEASED);
+
+        mvc.perform(get("/api/mes/work-orders/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.erpPublishing").value(false));
     }
 
     @Test

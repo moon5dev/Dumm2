@@ -10,17 +10,12 @@ spring:
     password:
   jpa:
     open-in-view: false
-    defer-datasource-initialization: true
     hibernate:
-      ddl-auto: update
+      # 스키마는 Flyway만 만든다. Hibernate는 엔티티와 테이블이 맞는지만 확인한다.
+      ddl-auto: validate
   flyway:
-    enabled: false
-  sql:
-    init:
-      mode: always
-      schema-locations:
-        - classpath:db/migration/V2__production_and_outbox.sql
-        - classpath:db/migration/V6__erp_order_number.sql
+    # H2와 PostgreSQL이 같은 마이그레이션을 적용한다. DB마다 문법이 다른 파일만 vendor 폴더에 둔다.
+    locations: classpath:db/migration,classpath:db/vendor/{vendor}
   servlet:
     multipart:
       max-file-size: 5MB

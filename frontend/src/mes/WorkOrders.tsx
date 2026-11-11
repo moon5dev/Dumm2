@@ -18,6 +18,7 @@ type Detail = {
   order: Order;
   result: { torque: number; goodQuantity: number; badQuantity: number; completedAt: string } | null;
   erp: { id: string; status: DeliveryStatus; attempts: number; lastError: string | null } | null;
+  erpPublishing: boolean;
 };
 
 export const deliveryLabel: Record<DeliveryStatus, string> = {
@@ -115,12 +116,14 @@ export function WorkOrderDetail({ id, username }: { id: string; username?: strin
   const [busy, setBusy] = useState(false);
   const [retryError, setRetryError] = useState('');
   const status = data?.erp?.status;
+  const publishing = data?.erpPublishing ?? false;
 
   useEffect(() => {
-    if (status !== 'PENDING' && status !== 'SENDING') return;
+    // 발송기가 꺼진 환경에서는 상태가 바뀌지 않으므로 다시 묻지 않는다.
+    if (!publishing || (status !== 'PENDING' && status !== 'SENDING')) return;
     const timer = window.setInterval(refresh, 2000);
     return () => window.clearInterval(timer);
-  }, [status, refresh]);
+  }, [publishing, status, refresh]);
 
   async function retry() {
     setBusy(true);
@@ -155,6 +158,10 @@ export function WorkOrderDetail({ id, username }: { id: string; username?: strin
                 <p>ERP {deliveryLabel[data.erp.status]} · 시도 {data.erp.attempts}회</p>
                 <small>이벤트 ID <code>{data.erp.id}</code>{data.erp.lastError && ` · ${data.erp.lastError}`}</small>
               </div>}
+              {data.erp && !publishing && <p className="notice" role="note">
+                이 실행 환경은 ERP 발송기가 꺼져 있어 실적이 <strong>대기</strong>로 남습니다.
+                실적 저장은 끝났고, 발송기를 켠 인스턴스가 나중에 같은 이벤트를 보냅니다.
+              </p>}
               {status === 'FAILED' && username && <div className="actions">
                 <button disabled={busy} onClick={retry}>ERP 재전송</button>
               </div>}

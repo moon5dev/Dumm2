@@ -6,6 +6,9 @@ import jakarta.persistence.*;
 
 @Entity
 class ControlPoint {
+    /** 측정 특성. 화면 이름과 달리 작업지시·설비 연동에서 기준을 찾는 키로 쓴다. */
+    enum Characteristic { TORQUE, SPEED }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     Long id;
@@ -15,6 +18,10 @@ class ControlPoint {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     RoutingStep step;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 40)
+    Characteristic characteristic;
 
     @Column(nullable = false)
     String name;
@@ -33,13 +40,14 @@ class ControlPoint {
 
     protected ControlPoint() {}
 
-    ControlPoint(ControlPlan plan, RoutingStep step, String name,
+    ControlPoint(ControlPlan plan, RoutingStep step, Characteristic characteristic, String name,
                  BigDecimal lowerLimit, BigDecimal upperLimit, String unit, String method) {
         if (lowerLimit.compareTo(upperLimit) > 0) {
             throw new IllegalArgumentException("규격 하한은 상한 이하여야 합니다.");
         }
         this.plan = plan;
         this.step = step;
+        this.characteristic = characteristic;
         this.name = name;
         this.lowerLimit = lowerLimit;
         this.upperLimit = upperLimit;

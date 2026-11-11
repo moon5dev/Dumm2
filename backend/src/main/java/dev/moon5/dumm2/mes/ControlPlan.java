@@ -43,17 +43,22 @@ class ControlPlan {
         this.routing = routing;
     }
 
-    void addPoint(RoutingStep step, String name, BigDecimal lower, BigDecimal upper, String unit, String method) {
+    void addPoint(RoutingStep step, ControlPoint.Characteristic characteristic, String name,
+                  BigDecimal lower, BigDecimal upper, String unit, String method) {
         if (status != Status.DRAFT) {
             throw new IllegalStateException("초안에만 관리 항목을 추가할 수 있습니다.");
         }
         if (!routing.getSteps().contains(step)) {
             throw new IllegalArgumentException("관리 항목의 공정은 계획의 라우팅에 속해야 합니다.");
         }
-        if (points.stream().anyMatch(point -> point.step == step && point.name.equals(name))) {
-            throw new IllegalArgumentException("같은 공정에 같은 관리 항목이 이미 있습니다.");
+        if (points.stream().anyMatch(point -> point.step == step && point.characteristic == characteristic)) {
+            throw new IllegalArgumentException("같은 공정에 같은 특성의 관리 항목이 이미 있습니다.");
         }
-        points.add(new ControlPoint(this, step, name, lower, upper, unit, method));
+        points.add(new ControlPoint(this, step, characteristic, name, lower, upper, unit, method));
+    }
+
+    List<ControlPoint> pointsOf(ControlPoint.Characteristic characteristic) {
+        return points.stream().filter(point -> point.characteristic == characteristic).toList();
     }
 
     void approve() {
