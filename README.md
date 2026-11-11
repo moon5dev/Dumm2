@@ -1,10 +1,30 @@
 # Dumm2
 
-게시판, 모의 ERP, mini-MES를 실습하는 웹 개발 예제입니다. React + TypeScript 화면과 Spring Boot 백엔드가 REST API로 연결됩니다. React Router의 `BrowserRouter`가 `/board`, `/erp`, `/mes` 화면 사이의 이동을 관리합니다. 단독 실행은 H2를 사용하고, Compose 실습은 PostgreSQL과 Flyway를 사용합니다.
+Dumm2는 가상의 제조사에서 이미 가동 중인 MES 플랫폼입니다. 1공장 팬 모터 라인에서 ERP 생산오더를 받아 작업지시를 열고, 현장 실적을 확정해 ERP에 돌려줍니다. 이 저장소를 여는 사람은 제조 플랫폼팀에 새로 합류한 엔지니어입니다. 지금 돌아가는 시스템을 읽고, 따라가고, 직접 장애를 내고 복구하면서 ISA-95 상위 계층(ERP L4 ↔ MES L3)의 업무와 대규모 서비스 운영 방식을 익힙니다.
+
+처음 왔다면 이 순서로 봅니다. [시스템 개요](docs/system.md) → [첫 화면 실습](#첫-화면-실습) → [5주 온보딩](docs/onboarding.md). Docker, Kubernetes, React, 보안 설정을 처음 쓴다면 [기초 문서](docs/basics/README.md)가 Dumm2의 실제 파일로 처음부터 설명합니다. 모르는 말은 [용어집](docs/glossary.md)에서 찾습니다. 회사와 조직, 일부 장애 기록은 가상이지만 코드와 설정, 재현 절차는 모두 실제로 동작합니다.
+
+화면은 게시판, 모의 ERP, mini-MES입니다. React + TypeScript 화면과 Spring Boot 백엔드가 REST API로 연결되고, React Router의 `BrowserRouter`가 `/board`, `/erp`, `/mes` 화면 사이의 이동을 관리합니다. 단독 실행과 빠른 테스트는 H2를, Compose와 Kubernetes 실습은 PostgreSQL을 사용합니다. 두 DB 모두 같은 Flyway 마이그레이션으로 스키마를 만듭니다.
+
+## 팀 문서
+
+| 문서 | 언제 보나 |
+|---|---|
+| [시스템 개요](docs/system.md) | 구성요소, API, 운영 기준, 알려진 제약을 한 장으로 볼 때 |
+| [온보딩](docs/onboarding.md) | 첫날부터 당번 준비까지 5주 동안 할 일과 문의 티켓 |
+| [기초 문서](docs/basics/README.md) | Docker, Compose, React, 웹 보안 설정, Kubernetes를 처음 배울 때 |
+| [용어집](docs/glossary.md) | 제조·백엔드·인프라·화면 용어의 뜻을 찾을 때 |
+| [런북](docs/runbooks/README.md) | 경보가 울렸거나 "실적이 안 들어와요" 같은 문의를 받았을 때 |
+| [장애 기록](docs/incidents/README.md) | 이 시스템이 왜 지금 모양이 됐는지 알고 싶을 때 |
+| [수업 문서](docs/lessons/) | 설계 결정의 근거, 코드 읽는 순서, 재현 명령 |
+| [실습 순서](docs/production-lab.md) | Compose에서 정상 흐름, ERP 장애, 추적, 부하, 롤백을 차례로 해 볼 때 |
+| [플랫폼 로드맵](docs/roadmap.md) | 팀이 다음에 추가할 기능과 운영 개선 |
 
 처음에는 아래 화면 실습부터 따라가세요. 한 건을 완료하고 ERP를 잠시 멈춰보면, 생산실적 저장과 ERP 전송이 각각 무엇인지 확인할 수 있습니다. 실행 환경이 없을 때는 [온보딩](docs/onboarding.md)에서 코드와 테스트를 따라갑니다.
 
 ## 첫 화면 실습
+
+[Docker Desktop](https://docs.docker.com/desktop/)을 설치하고 실행해 둡니다. 명령은 저장소 루트의 터미널에서 실행합니다. 각 명령이 무엇을 하는지는 [Compose 기초](docs/basics/02-compose.md)에서 설명합니다.
 
 1. [앱 모니터링](#앱-모니터링)의 절차로 루트 `.env`에 DB 비밀번호와 데모 로그인 비밀번호를 준비하고 `docker compose up --build -d`를 실행합니다.
 2. `docker compose ps`에서 `postgres`의 `healthy`와 `nginx`·`app`·`erp-sender`의 `Up`을 확인합니다. 브라우저에서 모의 ERP 화면을 열고 `demo`로 로그인합니다. [모의 ERP](http://127.0.0.1:8080/erp/orders)
@@ -13,12 +33,14 @@
 
 ERP 실적 수신기는 첫 발송에 한 번 503을 반환한 뒤 정상 응답합니다. 앱이 자동 재시도하므로 평소에는 **ERP 전송 완료**가 됩니다. 실패 상태를 관찰하려면 4번처럼 장애를 직접 만들어야 합니다.
 
-## 문제로 찾아보기
+## 문의와 장애로 찾아보기
 
-먼저 어떤 상황에서 문제가 생기는지 읽고, 설계 선택의 근거를 코드와 실패 테스트에서 확인합니다.
+현업 문의나 경보에서 출발해 설계 선택의 근거를 코드와 실패 테스트에서 확인합니다. 지금 복구가 급하다면 런북부터 엽니다.
 
 | 이런 상황이라면 | 볼 곳 |
 |---|---|
+| `Dumm2ScrapeDown`·`Dumm2HighServerErrorRate` 경보가 울렸다 | [수집 중단 런북](docs/runbooks/dumm2-scrape-down.md) · [5xx 런북](docs/runbooks/dumm2-high-5xx.md) |
+| ERP팀이 "MES 실적이 안 들어온다"고 한다 | [ERP 전송 실패 런북](docs/runbooks/erp-delivery-failed.md) · [INC-2026-001](docs/incidents/2026-10-14-erp-delivery-backlog.md) |
 | ERP가 같은 생산오더를 다시 보내거나 접수 후 관리계획서가 바뀌었다 | [ERP 생산오더로 MES 작업지시 열기](docs/lessons/07-erp-order-intake.md) |
 | 배포나 DB 장애 중 앱이 요청을 받는지, 기존 실적은 복구되는지 확인하고 싶다 | [Kubernetes에서 한 건의 생산오더를 운영하기](docs/lessons/08-kubernetes-delivery.md) |
 | 완료 버튼을 두 번 눌렀거나 ERP 응답이 끊겼다 | [실적 중복 처리와 ERP 재전송](docs/lessons/01-completion-and-outbox.md) |
@@ -28,6 +50,22 @@ ERP 실적 수신기는 첫 발송에 한 번 503을 반환한 뒤 정상 응답
 | 작업지시를 정렬했는데 현재 페이지 안에서만 순서가 바뀐다 | [MES 그리드와 서버 페이지 처리](docs/lessons/04-mes-grid.md) |
 | 상세를 보고 뒤로 갔을 때 조회 조건을 다시 입력해야 한다 | [React Router와 URL에 남기는 검색 조건](docs/lessons/05-react-router.md) |
 | 화면은 열리는데 API가 502·504를 반환한다 | [Nginx와 Spring 사이에서 요청 따라가기](docs/lessons/06-nginx.md) |
+| 관리 항목 이름을 바꿨더니 ERP 오더 접수가 실패하거나, 새 마이그레이션이 로컬과 운영 DB에서 다르게 동작한다 | [관리 항목에 코드를 붙이고 스키마를 한 경로로 관리하기](docs/lessons/09-schema-migration.md) |
+
+## ISA-95에서 다루는 범위
+
+ISA-95는 기업 계획(L4)과 제조 운영(L3), 그 아래 제어·설비(L2~L0)를 나누고 계층 사이에 오가는 정보를 정의합니다. Dumm2는 L4와 L3 사이의 정보 흐름과 L3 안의 운영을 다룹니다. 표의 ISA-95 용어는 이 예제와 가장 가까운 개념을 적은 것입니다.
+
+| 계층 | Dumm2의 구현 | 가까운 ISA-95 개념 | 아직 없는 것 |
+|---|---|---|---|
+| L4 · ERP | 모의 ERP 화면, `erp-sender`, WireMock 실적 수신기 | 생산 일정(Production Schedule) 전송, 생산 실적(Production Performance) 수신 | 표준 메시지 형식(B2MML 등), 시스템 간 인증(P-09) |
+| L3 · MES | 라우팅, 관리계획서, 작업지시, 실적, 일일 생산실적표 | 제품 정의(Product Definition: 공정 순서와 검사 기준), 작업지시(Job Order), 실적 수집 | 공정 단위 실행과 인터락(P-01), LOT·품질 보류(P-02), 4M 변경점(P-03), 자재(P-04), 설비 모델(P-05) |
+| L3 운영 기반 | Outbox와 재전송, Prometheus·Grafana·Tempo, CI, Kubernetes, 런북과 장애 기록 | 표준 범위 밖. 팀이 L3 서비스를 운영하는 데 필요한 기술 | ERP 실패 경보(R-01), SLO(R-02), 수평 확장(R-03), 무중단 스키마 변경(R-04) |
+| L2~L0 · 설비 | 없음 | 설비 제어와 데이터 수집 | Modbus TCP·OPC UA 수집(P-05), 작업자 단말과 MQTT(P-06) |
+
+괄호의 ID는 [플랫폼 로드맵](docs/roadmap.md)의 항목입니다.
+
+메뉴·권한·사용자·공통코드는 별도 프로젝트인 mora에서 다룹니다. Dumm2는 업무 흐름과 그 구현에 집중합니다. 그래서 모의 ERP는 시스템 자격증명 대신 데모 로그인 세션으로 MES를 호출합니다. 실제 연동과 무엇이 다른지는 [ERP 오더 접수 수업](docs/lessons/07-erp-order-intake.md#무엇을-언제-쓰나)에 정리했습니다.
 
 ## 실행
 
@@ -58,6 +96,20 @@ npm run dev
 
 브라우저에서 [http://localhost:5173](http://localhost:5173)을 엽니다. Vite가 `/api` 요청을 Spring Boot의 8080 포트로 전달합니다. 단독 실행은 기본적으로 읽기 전용입니다. 글을 쓰거나 실적을 등록하려면 백엔드 실행 환경에 `DUMM2_DEMO_PASSWORD`를 설정하고 `demo`로 로그인합니다.
 
+단독 실행에서는 ERP 실적 발송기가 꺼져 있습니다(`DUMM2_ERP_ENABLED` 기본값 `false`). 실적은 저장되고 ERP 발송 건은 **대기**로 쌓입니다. 작업지시 상세에도 발송기가 꺼져 있다는 안내가 나오고, 일일 생산실적표의 ERP 미전송 건수가 늘어납니다. 단독 실행에서도 발송과 자동 재시도를 보려면 WireMock 실적 수신기만 Compose로 띄우고 발송기를 켭니다. 수신기는 `127.0.0.1:8089`에서 응답하며, 이 주소가 단독 실행의 기본 ERP 주소입니다.
+
+```bash
+docker compose up -d wiremock
+```
+
+```bash
+# 터미널 1을 아래 명령으로 다시 실행
+cd backend
+DUMM2_ERP_ENABLED=true DUMM2_DEMO_PASSWORD='로컬 비밀번호' ./gradlew bootRun
+```
+
+이렇게 켜기 전에 쌓인 **대기** 건도 발송기가 차례로 보냅니다. 실습을 마치면 `docker compose stop wiremock`으로 수신기를 멈춥니다.
+
 프론트 빌드를 포함한 JAR 하나로 실행할 수도 있습니다.
 
 ```bash
@@ -65,7 +117,7 @@ npm run dev
 (cd backend && ./gradlew test bootJar && java -jar build/libs/dumm2-1.0.0.jar)
 ```
 
-JAR 실행 후에는 [http://127.0.0.1:8080](http://127.0.0.1:8080)을 엽니다. 위 명령 기준 DB는 `backend/data/dumm2.mv.db`에 남습니다.
+JAR 실행 후에는 [http://127.0.0.1:8080](http://127.0.0.1:8080)을 엽니다. 위 명령 기준 DB는 `backend/data/dumm2.mv.db`에 남습니다. 단독 실행의 H2도 시작할 때 Flyway가 V1부터 마이그레이션을 적용합니다. Flyway를 쓰기 전 버전에서 만든 `backend/data/`가 있으면 시작이 거부되므로, 지우고 다시 시작하면 초기 데이터가 새로 만들어집니다. [스키마 수업](docs/lessons/09-schema-migration.md)
 
 ## Kubernetes 실습
 
@@ -133,7 +185,8 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 | Nginx의 React 파일 제공과 API 프록시 | [Nginx 설정](nginx/default.conf.template) · [이미지 빌드](Dockerfile) · [실습](docs/lessons/06-nginx.md) |
 | Kubernetes 배포, 앱 준비 상태, PostgreSQL PVC | [Kustomize](deploy/k8s/kustomization.yaml) · [앱](deploy/k8s/app.yaml) · [DB](deploy/k8s/postgres.yaml) · [CI](.github/workflows/kubernetes.yml) |
 | 첨부파일 저장과 다운로드 | [첨부 엔티티](backend/src/main/java/dev/moon5/dumm2/board/Attachment.java) · [첨부파일 통합 테스트](backend/src/test/java/dev/moon5/dumm2/board/BoardFlowTest.java) |
-| 공용 라우팅과 품목별 관리계획서 | [초기 데이터](backend/src/main/java/dev/moon5/dumm2/mes/MesSeed.java) · [관리계획서 규칙](backend/src/main/java/dev/moon5/dumm2/mes/ControlPlan.java) |
+| 공용 라우팅과 품목별 관리계획서 | [초기 데이터](backend/src/main/java/dev/moon5/dumm2/mes/MesSeed.java) · [관리계획서 규칙](backend/src/main/java/dev/moon5/dumm2/mes/ControlPlan.java) · [관리 항목과 특성 코드](backend/src/main/java/dev/moon5/dumm2/mes/ControlPoint.java) |
+| 스키마 변경과 기존 행 채우기 | [공통 마이그레이션](backend/src/main/resources/db/migration/) · [DB별 마이그레이션](backend/src/main/resources/db/vendor/) · [V7 백필과 롤백 테스트](backend/src/test/java/dev/moon5/dumm2/mes/PostgresProductionTest.java) · [수업](docs/lessons/09-schema-migration.md) |
 | 승인된 계획의 런시트 조회와 A4 인쇄 | [런시트 조합](backend/src/main/java/dev/moon5/dumm2/mes/MesService.java) → [MES 화면](frontend/src/mes/Mes.tsx) |
 | ERP 생산오더 접수와 중복 방지 | [모의 ERP 화면](frontend/src/erp/ErpOrders.tsx) → [ERP 송신기](integration/erp-sender/server.mjs) → [MES 수신 API](backend/src/main/java/dev/moon5/dumm2/mes/ErpOrderController.java) |
 | 작업지시 조회와 중복 완료 처리 | [작업지시 화면](frontend/src/mes/WorkOrders.tsx) → [트랜잭션](backend/src/main/java/dev/moon5/dumm2/mes/WorkOrders.java) → [PostgreSQL 통합 테스트](backend/src/test/java/dev/moon5/dumm2/mes/PostgresProductionTest.java) |
@@ -153,7 +206,7 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 
 `DM-100`과 `DM-200`은 같은 `RT-FAN` 라우팅을 공유합니다. 각 품목의 관리계획서는 토크나 회전수처럼 품목마다 다른 기준을 보유합니다. 런시트는 승인된 관리계획서의 항목을 라우팅 순서대로 펼쳐서 만들며, 화면의 **인쇄** 버튼으로 A4에 출력할 수 있습니다.
 
-ERP는 주문번호·품목·수량을 보내고, MES는 최신 승인 관리계획서의 검사 기준을 고정해 작업지시를 엽니다. 작업자는 지시 상세에서 토크를 입력합니다. 이 예제는 대표 측정값 하나로 지시 수량 전체를 판정합니다. 실적과 ERP 발송 건은 함께 커밋되며, 발송 데이터에 원래 ERP 주문번호를 실어 보냅니다. [모의 ERP](http://127.0.0.1:8080/erp/orders) · [작업지시·실적](http://127.0.0.1:8080/mes/orders)
+ERP는 주문번호·품목·수량을 보내고, MES는 최신 승인 관리계획서에서 토크(`TORQUE`) 기준을 찾아 작업지시에 고정합니다. 기준은 화면에 보이는 항목명이 아니라 특성 코드로 찾습니다. 작업자는 지시 상세에서 토크를 입력합니다. 이 예제는 대표 측정값 하나로 지시 수량 전체를 판정합니다. 실적과 ERP 발송 건은 함께 커밋되며, 발송 데이터에 원래 ERP 주문번호를 실어 보냅니다. [모의 ERP](http://127.0.0.1:8080/erp/orders) · [작업지시·실적](http://127.0.0.1:8080/mes/orders)
 
 PostgreSQL 마이그레이션, ERP 실패·복구, Tempo 추적, 5만 건 조회 부하, CI와 이미지 롤백은 [실습 순서](docs/production-lab.md)를 따라 실행할 수 있습니다.
 
@@ -161,6 +214,6 @@ PostgreSQL 마이그레이션, ERP 실패·복구, Tempo 추적, 5만 건 조회
 
 상단 **테마**에서 라이트·다크와 네 가지 강조색을 고를 수 있습니다. 설정은 현재 브라우저에 저장됩니다. 인쇄에는 밝은 종이용 스타일이 적용됩니다.
 
-## 1년 실습 순서
+## 플랫폼 로드맵
 
-지금 실행할 수 있는 작업지시·실적과 ERP 재전송부터 따라가고, LOT·재고·설비 수집·장애 복구를 월별로 실습합니다. [Dumm2 1년 실습 로드맵](docs/roadmap.md)
+팀은 다음 1년 동안 공정 단위 실행과 인터락부터 LOT·4M 변경점·자재·설비 수집으로 가동 범위를 넓히고, ERP 전송 실패 경보와 SLO 같은 운영 개선을 함께 진행합니다. 기능이 들어오면 수업 문서, 런북, 시스템 개요, 온보딩이 같이 바뀝니다. [제조 플랫폼 로드맵](docs/roadmap.md)

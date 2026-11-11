@@ -8,6 +8,7 @@ groups:
           severity: critical
         annotations:
           summary: "30초 이상 메트릭을 수집할 수 있는 Dumm2 대상이 없습니다."
+          runbook_url: "https://github.com/moon5dev/Dumm2/blob/main/docs/runbooks/dumm2-scrape-down.md"
       - alert: Dumm2HighServerErrorRate
         expr: |
           (
@@ -22,3 +23,4 @@ groups:
           severity: warning
         annotations:
           summary: "최근 5분 Dumm2 요청이 20건 이상이고 5xx 비율이 5%를 넘었습니다."
+          runbook_url: "https://github.com/moon5dev/Dumm2/blob/main/docs/runbooks/dumm2-high-5xx.md"

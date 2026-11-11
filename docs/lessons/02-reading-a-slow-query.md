@@ -6,7 +6,7 @@
 
 1. [Grafana](http://127.0.0.1:3000/d/dumm2-board/dumm2)의 HTTP 범위를 mini-MES로 바꾼다. 요청량과 p95를 함께 본다. 표본이 적으면 지연된 개별 요청을 먼저 살펴본다.
 2. p95 그래프의 표본 점에서 Tempo 트레이스를 연다. 생산실적 조회라면 `mes.production-history.query`가 요청 시간 중 얼마를 차지하는지 확인한다. ERP 발송은 별도 작업이므로 발송 로그의 이벤트 ID로 해당 트레이스를 찾는다. [추적 실습](../production-lab.md#3-grafana에서-요청-따라가기)
-3. 이력 조회 구간이 길다면 PostgreSQL에서 같은 SQL의 `EXPLAIN (ANALYZE, BUFFERS)`를 본다. 이 앱의 조회 조건은 품목과 완료 시각이고, 완료 시각과 작업지시 ID 역순으로 50건을 반환한다. 품목·정렬 컬럼을 담은 인덱스가 있을 때 DB가 앞의 50건에서 멈출 수 있는지 비교한다. [이력 조회](../../backend/src/main/java/dev/moon5/dumm2/mes/WorkOrders.java) · [인덱스](../../backend/src/main/resources/db/migration/V3__report_and_outbox_indexes.sql)
+3. 이력 조회 구간이 길다면 PostgreSQL에서 같은 SQL의 `EXPLAIN (ANALYZE, BUFFERS)`를 본다. 이 앱의 조회 조건은 품목과 완료 시각이고, 완료 시각과 작업지시 ID 역순으로 50건을 반환한다. 품목·정렬 컬럼을 담은 인덱스가 있을 때 DB가 앞의 50건에서 멈출 수 있는지 비교한다. [이력 조회](../../backend/src/main/java/dev/moon5/dumm2/mes/WorkOrders.java) · [인덱스](../../backend/src/main/resources/db/vendor/postgresql/V3__report_and_outbox_indexes.sql)
 4. 같은 데이터와 동시 요청 수로 k6를 돌려 HTTP p95와 오류율을 기록한다. SQL 실행 시간과 HTTP 지연은 서로 다른 범위를 잰다. 조건을 같이 남겨야 다음 실험에서 원인을 비교할 수 있다. [부하 실습](../production-lab.md#4-조회-부하와-sql-계획)
 
 ## 직접 비교하기

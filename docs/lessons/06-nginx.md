@@ -1,5 +1,7 @@
 # Nginx에서 React 파일과 API 요청 나누기
 
+> Docker와 Compose가 처음이라면 [Docker 기초](../basics/01-docker.md)와 [Compose 기초](../basics/02-compose.md)부터 읽는다.
+
 브라우저에서 Dumm2의 첫 화면은 열리는데 작업지시 목록 요청이 502나 504를 반환한다. 화면 파일은 Nginx에 있고 목록은 Spring Boot에서 조회한다. 두 요청을 각각 따라가면 어느 서비스에서 문제가 생겼는지 확인할 수 있다.
 
 ## 먼저 지킬 규칙
@@ -45,7 +47,7 @@ curl -fsS http://127.0.0.1:8080/api/session
 
 ## 먼저 답해보기
 
-브라우저에서 `/api/mes/work-orders`를 요청했을 때 Spring 쪽 로그에 요청이 보이지 않고 Nginx가 502를 반환한다. 어떤 서비스의 어떤 주소를 확인해야 할까?
+브라우저에서 `/api/mes/work-orders/page`를 요청했을 때 Spring 쪽 로그에 요청이 보이지 않고 Nginx가 502를 반환한다. 어떤 서비스의 어떤 주소를 확인해야 할까?
 
 <details>
 <summary>풀이</summary>

@@ -1,5 +1,7 @@
 # Dumm2 작업지시·실적 실습
 
+> `docker compose` 명령이 처음이라면 [Compose 기초](basics/02-compose.md)부터 읽는다. 모르는 말은 [용어집](glossary.md)에 있다.
+
 ## 1. 시작과 검사
 
 README의 [앱 모니터링](../README.md#앱-모니터링) 절차로 로컬 비밀번호를 만들고 `docker compose up --build -d`를 실행합니다. `docker compose ps`에서 `postgres`가 healthy이고 `nginx`, `app`, `erp-sender`가 Up인지 확인합니다.
@@ -121,8 +123,11 @@ Compose의 PostgreSQL 데이터는 Docker 볼륨에서 관리합니다. 예전 H
 
 ```bash
 docker run --rm -p 127.0.0.1:8081:8080 \
-  -e SERVER_ADDRESS=0.0.0.0 -v dumm2_app-data:/app/data dumm2-app:local
+  -e SERVER_ADDRESS=0.0.0.0 -e SPRING_FLYWAY_ENABLED=false -e SPRING_JPA_HIBERNATE_DDL_AUTO=update \
+  -v dumm2_app-data:/app/data dumm2-app:local
 ```
+
+예전 H2 파일에는 Flyway 이력이 없으므로, 확인할 때만 Flyway를 끄고 예전처럼 Hibernate가 테이블을 맞추게 합니다. 게시글 조회용 절차이며 MES 화면은 동작하지 않을 수 있습니다. 볼륨을 계속 쓸 데이터라면 PostgreSQL로 옮기고, 지금 앱의 H2 단독 실행은 Flyway로 새로 만든 `backend/data/`를 사용합니다. [스키마 수업](lessons/09-schema-migration.md)
 
 [기존 게시글 API](http://127.0.0.1:8081/api/board/posts)
 
