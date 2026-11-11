@@ -11,7 +11,7 @@
 
 ## 무엇을 언제 쓰나
 
-Dumm2는 Spring Boot가 React 파일을 제공하는 환경에서 `HashRouter`를 사용한다. `/#/mes/orders/…`를 열면 서버는 `/` 요청으로 React를 내려주고, React Router가 `#` 뒤를 읽어 작업지시 화면을 찾는다. 화면 주소를 유지할 수 있고, 공유하는 주소에는 해시가 포함된다. [React Router HashRouter](https://reactrouter.com/7.18.5/api/declarative-routers/HashRouter)
+Dumm2는 `HashRouter`를 사용한다. Compose에서 `/#/mes/orders/…`를 열면 Nginx는 `/` 요청에 React를 내려주고, React Router가 `#` 뒤를 읽어 작업지시 화면을 찾는다. 화면 주소를 유지할 수 있고, 공유하는 주소에는 해시가 포함된다. [React Router HashRouter](https://reactrouter.com/7.18.5/api/declarative-routers/HashRouter) · [Nginx 실습](06-nginx.md)
 
 조회 조건을 주소로 공유하거나 브라우저 기록으로 복원하려면 `useSearchParams`를 쓴다. 입력 중인 값은 폼에 두고 **검색**이나 **조회**를 눌렀을 때 주소를 갱신한다. 주소가 바뀌면 그 주소의 조건으로 데이터를 요청한다. [React Router useSearchParams](https://reactrouter.com/7.18.5/api/hooks/useSearchParams)
 

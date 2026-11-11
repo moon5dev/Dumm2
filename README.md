@@ -7,7 +7,7 @@
 ## 첫 화면 실습
 
 1. [앱 모니터링](#앱-모니터링)의 절차로 루트 `.env`에 DB 비밀번호와 데모 로그인 비밀번호를 준비하고 `docker compose up --build -d`를 실행합니다.
-2. `docker compose ps`에서 `postgres`의 `healthy`와 `app`의 `Up`을 확인합니다. 브라우저에서는 [8080 작업지시 화면](http://127.0.0.1:8080/#/mes/orders)을 열고 `demo`로 로그인합니다.
+2. `docker compose ps`에서 `postgres`의 `healthy`와 `nginx`·`app`의 `Up`을 확인합니다. 브라우저에서는 [8080 작업지시 화면](http://127.0.0.1:8080/#/mes/orders)을 열고 `demo`로 로그인합니다.
 3. DM-100 Rev. 1 작업지시 두 건을 각각 100개 발행합니다. 한 건은 토크 `0.320`, 다른 한 건은 `0.200`으로 **실적 등록**하고 양품·불량 수량을 비교합니다. [버튼과 예상 결과](docs/production-lab.md#정상-흐름을-화면에서-확인하기)
 4. 두 건 모두 **ERP 전송 완료**가 되는 것을 확인한 뒤, 모의 ERP를 멈추고 새 작업을 완료합니다. **작업지시 완료 · ERP 실패**를 확인하고 ERP를 복구해 같은 실적을 재전송합니다. [ERP 실패와 복구](docs/production-lab.md#2-erp-실패와-복구)
 
@@ -25,6 +25,7 @@
 | 야간에 끝낸 작업의 실적일이나 ERP 미전송 수치가 헷갈린다 | [일일 생산실적표와 자정 경계](docs/lessons/03-daily-production-report.md) |
 | 작업지시를 정렬했는데 현재 페이지 안에서만 순서가 바뀐다 | [MES 그리드와 서버 페이지 처리](docs/lessons/04-mes-grid.md) |
 | 상세를 보고 뒤로 갔을 때 조회 조건을 다시 입력해야 한다 | [React Router와 URL에 남기는 검색 조건](docs/lessons/05-react-router.md) |
+| 화면은 열리는데 API가 502·504를 반환한다 | [Nginx와 Spring 사이에서 요청 따라가기](docs/lessons/06-nginx.md) |
 
 ## 실행
 
@@ -32,7 +33,7 @@
 
 | 실행 방식 | 브라우저 주소 | 화면과 API |
 |---|---|---|
-| Docker Compose | `http://127.0.0.1:8080` | Spring Boot가 빌드된 React 화면과 API를 제공합니다. PostgreSQL·모의 ERP·모니터링이 함께 실행됩니다. |
+| Docker Compose | `http://127.0.0.1:8080` | Nginx가 React 화면을 제공하고 `/api/` 요청을 내부 Spring Boot로 전달합니다. PostgreSQL·모의 ERP·모니터링이 함께 실행됩니다. |
 | `bootRun`과 `npm run dev` | `http://localhost:5173` | Vite가 화면을 제공하고 API 요청을 8080의 Spring Boot로 전달합니다. 기본 단독 실행은 H2를 사용합니다. |
 
 JDK 17과 Node.js 22.12 이상을 사용합니다. 아래 명령은 저장소 루트에서 실행합니다. macOS에서 기본 Java가 다르면 먼저 `export JAVA_HOME="$(/usr/libexec/java_home -v 17)"`을 실행합니다.
@@ -65,7 +66,7 @@ JAR 실행 후에는 [http://127.0.0.1:8080](http://127.0.0.1:8080)을 엽니다
 
 ## 앱 모니터링
 
-Docker Compose로 앱, PostgreSQL, WireMock ERP, Prometheus, Grafana, Tempo를 함께 실행합니다. 처음에는 저장소 루트에 로컬 비밀번호를 생성합니다. `.env`는 Git과 Docker 빌드 컨텍스트에서 제외되며, 실행할 때만 필요한 컨테이너에 secret 파일로 전달됩니다.
+Docker Compose로 Nginx, Spring Boot, PostgreSQL, WireMock ERP, Prometheus, Grafana, Tempo를 함께 실행합니다. 처음에는 저장소 루트에 로컬 비밀번호를 생성합니다. `.env`는 Git과 Docker 빌드 컨텍스트에서 제외되며, 실행할 때만 필요한 컨테이너에 secret 파일로 전달됩니다.
 
 아래 생성 명령은 Bash 기준입니다. Windows에서는 Git Bash에서 실행하거나, 루트 `.env`에 `DUMM2_DB_PASSWORD`와 `DUMM2_DEMO_PASSWORD`를 서로 다른 비밀번호로 직접 설정합니다.
 
@@ -90,13 +91,14 @@ docker compose up --build -d
 | WireMock 등은 실행됐는데 `app`이 뜨지 않는다 | `docker compose ps -a app postgres`와 `docker compose logs --tail=60 app postgres`를 확인합니다. 앱은 PostgreSQL의 healthy 상태를 기다립니다. |
 | PostgreSQL이 비밀번호 오류로 시작에 실패한다 | `.env`의 `DUMM2_DB_PASSWORD`를 확인합니다. 기존 DB 볼륨을 쓰면 처음 설정한 DB 계정 비밀번호와 맞춰야 합니다. |
 | 화면에 **읽기 전용**이 뜬다 | 앱이 데모 비밀번호 없이 실행된 상태입니다. `.env`에 `DUMM2_DEMO_PASSWORD` 값을 넣고 `docker compose up -d --no-deps --force-recreate app`을 실행한 뒤 새로고침합니다. |
-| 8080 포트가 이미 사용 중이라고 나온다 | 로컬 `bootRun`이 켜져 있는지 확인하고 해당 터미널에서 종료한 뒤 `docker compose up -d app`을 다시 실행합니다. |
+| 8080 포트가 이미 사용 중이라고 나온다 | 로컬 `bootRun`이 켜져 있는지 확인하고 해당 터미널에서 종료한 뒤 `docker compose up -d nginx`를 다시 실행합니다. |
+| 화면은 열리지만 API 요청이 502·504를 반환한다 | `docker compose ps -a nginx app postgres`와 `docker compose logs --tail=60 nginx app`에서 Spring이 API를 받을 준비가 됐는지 확인합니다. |
 
 - [Dumm2](http://127.0.0.1:8080)에서 게시판과 mini-MES의 관리계획서·런시트를 열어 요청을 발생시킵니다.
 - [Grafana 대시보드](http://127.0.0.1:3000/d/dumm2-board/dumm2)에서 앱 전체의 요청량, p95 응답 시간, 4xx·5xx를 확인합니다. 상단 **HTTP 범위**에서 게시판 또는 mini-MES만 볼 수 있습니다. JVM 힙과 DB 커넥션은 앱 공용 지표이고, 첨부파일 전송량은 게시판 지표로 별도 표시합니다.
 - [Prometheus 경보](http://127.0.0.1:9090/alerts)에서 메트릭 수집 중단과 앱 전체의 5xx 비율 규칙을 확인합니다.
 
-전체 HTTP 범위에는 프론트엔드와 공용 요청도 포함됩니다. Actuator 요청은 HTTP 집계에서 제외하며, Prometheus는 5초마다 메트릭을 수집합니다.
+Grafana의 전체 HTTP 범위는 Spring Boot에 도달한 요청을 집계합니다. Nginx의 정적 파일 응답과 프록시 오류는 `docker compose logs nginx`에서 확인합니다. Prometheus는 Spring의 Actuator 메트릭을 5초마다 수집합니다.
 
 장애를 연습하려면 `docker compose stop app`으로 앱을 멈춥니다. 약 30~40초 뒤 Prometheus의 `Dumm2ScrapeDown` 경보가 Firing 상태가 됩니다. `docker compose start app`으로 앱을 복구하면 다음 수집과 규칙 평가 후 경보가 해제됩니다.
 
@@ -113,6 +115,7 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 | 글 등록, 제목 검색, 페이지 이동, 수정·삭제 | [게시판 화면](frontend/src/board/Board.tsx) → [REST 컨트롤러](backend/src/main/java/dev/moon5/dumm2/board/PostController.java) → [서비스](backend/src/main/java/dev/moon5/dumm2/board/PostService.java) |
 | 세션 로그인과 CSRF | [React 요청 코드](frontend/src/api.ts) → [Spring Security 설정](backend/src/main/java/dev/moon5/dumm2/auth/SecurityConfig.java) |
 | 화면 경로, 상세 주소, URL 검색 조건 | [라우트와 공통 레이아웃](frontend/src/main.tsx) · [게시판 검색](frontend/src/board/Board.tsx) · [일일 실적표 조회](frontend/src/mes/DailyProductionReport.tsx) |
+| Nginx의 React 파일 제공과 API 프록시 | [Nginx 설정](nginx/default.conf) · [이미지 빌드](Dockerfile) · [실습](docs/lessons/06-nginx.md) |
 | 첨부파일 저장과 다운로드 | [첨부 엔티티](backend/src/main/java/dev/moon5/dumm2/board/Attachment.java) · [첨부파일 통합 테스트](backend/src/test/java/dev/moon5/dumm2/board/BoardFlowTest.java) |
 | 공용 라우팅과 품목별 관리계획서 | [초기 데이터](backend/src/main/java/dev/moon5/dumm2/mes/MesSeed.java) · [관리계획서 규칙](backend/src/main/java/dev/moon5/dumm2/mes/ControlPlan.java) |
 | 승인된 계획의 런시트 조회와 A4 인쇄 | [런시트 조합](backend/src/main/java/dev/moon5/dumm2/mes/MesService.java) → [MES 화면](frontend/src/mes/Mes.tsx) |

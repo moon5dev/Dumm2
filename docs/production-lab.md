@@ -2,9 +2,9 @@
 
 ## 1. 시작과 검사
 
-README의 [앱 모니터링](../README.md#앱-모니터링) 절차로 로컬 비밀번호를 만들고 `docker compose up --build -d`를 실행합니다. `docker compose ps`에서 `postgres`가 healthy이고 `app`이 Up인지 확인합니다.
+README의 [앱 모니터링](../README.md#앱-모니터링) 절차로 로컬 비밀번호를 만들고 `docker compose up --build -d`를 실행합니다. `docker compose ps`에서 `postgres`가 healthy이고 `nginx`와 `app`이 Up인지 확인합니다.
 
-[작업지시·실적](http://127.0.0.1:8080/#/mes/orders)을 열고 `demo`와 `.env`의 `DUMM2_DEMO_PASSWORD` 값으로 로그인합니다. 이 Docker 실행에서는 Spring Boot가 빌드된 React 화면과 API를 8080에서 함께 제공합니다. 5173은 `npm run dev`로 프론트를 개발할 때 사용하는 주소입니다.
+8080의 작업지시 화면을 열고 `demo`와 `.env`의 `DUMM2_DEMO_PASSWORD` 값으로 로그인합니다. Compose에서는 Nginx가 React 화면을 제공하고 `/api/` 요청을 Spring으로 전달합니다. 5173은 `npm run dev`로 프론트를 개발할 때 사용하는 주소입니다. [작업지시·실적](http://127.0.0.1:8080/#/mes/orders) · [Nginx 실습](lessons/06-nginx.md)
 
 ### 정상 흐름을 화면에서 확인하기
 
@@ -93,13 +93,13 @@ docker compose exec -T postgres psql -U dumm2 -d dumm2 < performance/explain.sql
 docker compose --profile load run --rm --no-deps k6
 ```
 
-실행계획은 같은 조회를 인덱스 사용 시와 해당 트랜잭션에서 인덱스 스캔을 비활성화했을 때로 나눠 보여줍니다. k6는 두 품목의 이력 API에서 응답이 50건인지 검사하고, p95 300ms와 실패율 1% 미만을 로컬 실습 기준으로 삼습니다.
+실행계획은 같은 조회를 인덱스 사용 시와 해당 트랜잭션에서 인덱스 스캔을 비활성화했을 때로 나눠 보여줍니다. k6는 Nginx를 거쳐 두 품목의 이력 API에서 응답이 50건인지 검사하고, p95 300ms와 실패율 1% 미만을 로컬 실습 기준으로 삼습니다.
 
 ## 5. CI와 이미지 롤백
 
 [GitHub Actions](../.github/workflows/ci.yml)는 PR과 main 변경에서 Git 이력의 비밀값 검사, 프론트 빌드, 단위·H2·PostgreSQL 테스트, Compose 기동과 k6 스모크 테스트를 실행합니다. CI의 DB 비밀번호는 매 실행마다 생성합니다.
 
-스키마와 호환되는 앱 이미지 두 개를 태그해두면 같은 Compose 서비스로 배포·롤백을 연습할 수 있습니다. 새 마이그레이션을 적용하기 전에 백업과 이미지 태그를 남기고, 구버전이 현재 스키마와 Flyway 이력을 처리할 수 있는지 별도 DB에서 확인합니다.
+Compose 전체가 실행 중인 상태에서 스키마와 호환되는 앱 이미지 두 개를 태그해두면 백엔드만 교체하면서 롤백을 연습할 수 있습니다. 새 마이그레이션을 적용하기 전에 백업과 이미지 태그를 남기고, 구버전이 현재 스키마와 Flyway 이력을 처리할 수 있는지 별도 DB에서 확인합니다.
 
 ```bash
 DUMM2_IMAGE=dumm2-app:lab-v1 docker compose build app
@@ -111,16 +111,20 @@ DUMM2_IMAGE=dumm2-app:lab-v2 docker compose up -d --no-build app
 DUMM2_IMAGE=dumm2-app:lab-v1 docker compose up -d --no-build app
 ```
 
+프론트와 백엔드를 함께 배포할 때는 `DUMM2_NGINX_IMAGE`와 `DUMM2_IMAGE`로 서로 호환되는 이미지 태그를 기록합니다. 롤백 후 8080에서 화면과 API를 각각 확인합니다.
+
 ## 6. 기존 데이터와 비밀번호 관리
 
 ### 예전 H2 데이터 확인
 
-Compose의 PostgreSQL 데이터는 Docker 볼륨에서 관리합니다. 예전 H2 볼륨이 있으면 기존 앱이나 아래 명령으로 별도 확인할 수 있습니다. Docker Desktop의 기존 H2 앱이 같은 볼륨을 사용하는 경우에는 먼저 해당 앱을 중지합니다.
+Compose의 PostgreSQL 데이터는 Docker 볼륨에서 관리합니다. 예전 H2 볼륨이 있으면 기존 앱이나 아래 명령으로 별도 확인할 수 있습니다. Docker Desktop의 기존 H2 앱이 같은 볼륨을 사용하는 경우에는 먼저 해당 앱을 중지합니다. 아래의 Spring 이미지로 실행한 뒤 8081의 API에서 데이터를 조회합니다.
 
 ```bash
 docker run --rm -p 127.0.0.1:8081:8080 \
   -e SERVER_ADDRESS=0.0.0.0 -v dumm2_app-data:/app/data dumm2-app:local
 ```
+
+[기존 게시글 API](http://127.0.0.1:8081/api/board/posts)
 
 ### 로컬 비밀번호 교체
 

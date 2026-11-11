@@ -45,10 +45,12 @@ jobs:
         run: |
           (umask 077; printf 'DUMM2_DB_PASSWORD=%s\nDUMM2_DEMO_PASSWORD=\n' "$(openssl rand -hex 24)" > .env)
           docker compose up --build -d
-      - name: Check the app, metrics and Grafana
+      - name: Check Nginx, the API, metrics and Grafana
         run: |
           for attempt in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8080/api/mes/control-plans >/dev/null &&
+            if index_html=$(curl -fsS http://127.0.0.1:8080/) &&
+               [[ "$index_html" == *'id="root"'* ]] &&
+               curl -fsS http://127.0.0.1:8080/api/mes/control-plans >/dev/null &&
                curl -fsS http://127.0.0.1:8080/api/session | jq -e '.loginEnabled == false' >/dev/null &&
                curl -fsS http://127.0.0.1:3000/api/dashboards/uid/dumm2-board >/dev/null &&
                curl -fsS -G http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="dumm2"}' |

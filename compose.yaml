@@ -1,8 +1,20 @@
 name: dumm2
 
 services:
+  nginx:
+    build:
+      context: .
+      target: nginx
+    image: ${DUMM2_NGINX_IMAGE:-dumm2-nginx:local}
+    depends_on:
+      - app
+    ports:
+      - "127.0.0.1:8080:80"
+
   app:
-    build: .
+    build:
+      context: .
+      target: app
     image: ${DUMM2_IMAGE:-dumm2-app:local}
     environment:
       SERVER_ADDRESS: 0.0.0.0
@@ -22,8 +34,6 @@ services:
         target: DUMM2_DB_PASSWORD
       - source: demo_password
         target: DUMM2_DEMO_PASSWORD
-    ports:
-      - "127.0.0.1:8080:8080"
 
   postgres:
     image: postgres:17-alpine
@@ -90,7 +100,7 @@ services:
     image: grafana/k6:1.6.1
     profiles: [load]
     environment:
-      BASE_URL: http://app:8080
+      BASE_URL: http://nginx
     volumes:
       - ./performance:/scripts:ro
     command: ["run", "/scripts/production-history.js"]
