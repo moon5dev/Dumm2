@@ -13,7 +13,7 @@
 
 `8080 → nginx:80 → app:8080`으로 연결한다. 이 구성에서는 화면과 API의 이미지를 각각 빌드해 배포할 수 있다. 그만큼 두 이미지가 기대하는 API 형식을 맞춰야 하고, 요청이 실패하면 Nginx와 Spring 양쪽의 상태를 확인한다.
 
-브라우저가 `/#/mes/orders/…`를 열면 Nginx에 `/`를 요청한다. HTML과 JS를 받은 뒤 React Router가 해시를 읽어 상세 API를 호출한다. `/api/` 위치의 `proxy_pass`는 upstream 주소까지만 지정한다. Spring 컨트롤러가 사용하는 `/api/mes/…` 경로를 그대로 받게 하기 위해서다. [Nginx proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass)
+브라우저가 `/mes/orders/…`를 열면 Nginx가 해당 주소의 요청을 받는다. 화면 경로에 일치하는 파일이 없으면 `try_files`가 `index.html`을 제공한다. HTML과 JS를 받은 뒤 React Router가 주소를 읽고 상세 API를 호출한다. `/api/` 위치의 `proxy_pass`는 upstream 주소까지만 지정한다. Spring 컨트롤러가 사용하는 `/api/mes/…` 경로를 그대로 받게 하기 위해서다. [Nginx try_files](https://nginx.org/en/docs/http/ngx_http_core_module.html#try_files) · [Nginx proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass)
 
 첨부는 파일당 5MB, 최대 5개다. Nginx의 `client_max_body_size 26m`는 파일 내용과 폼 메타데이터를 합한 요청 전체에 적용되고, Spring이 각 파일과 요청 크기를 검사한다. 요청 한도가 맞지 않으면 Spring에 도달하기 전에 Nginx가 413을 반환할 수 있다. [Nginx 요청 크기 제한](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size)
 
@@ -31,6 +31,7 @@
 docker compose up --build -d
 docker compose port nginx 80
 curl -I http://127.0.0.1:8080/
+curl -I http://127.0.0.1:8080/mes/orders
 curl -fsS http://127.0.0.1:8080/api/session
 ```
 

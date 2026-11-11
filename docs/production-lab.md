@@ -4,7 +4,7 @@
 
 README의 [앱 모니터링](../README.md#앱-모니터링) 절차로 로컬 비밀번호를 만들고 `docker compose up --build -d`를 실행합니다. `docker compose ps`에서 `postgres`가 healthy이고 `nginx`와 `app`이 Up인지 확인합니다.
 
-8080의 작업지시 화면을 열고 `demo`와 `.env`의 `DUMM2_DEMO_PASSWORD` 값으로 로그인합니다. Compose에서는 Nginx가 React 화면을 제공하고 `/api/` 요청을 Spring으로 전달합니다. 5173은 `npm run dev`로 프론트를 개발할 때 사용하는 주소입니다. [작업지시·실적](http://127.0.0.1:8080/#/mes/orders) · [Nginx 실습](lessons/06-nginx.md)
+8080의 작업지시 화면을 열고 `demo`와 `.env`의 `DUMM2_DEMO_PASSWORD` 값으로 로그인합니다. Compose에서는 Nginx가 React 화면을 제공하고 `/api/` 요청을 Spring으로 전달합니다. 5173은 `npm run dev`로 프론트를 개발할 때 사용하는 주소입니다. [작업지시·실적](http://127.0.0.1:8080/mes/orders) · [Nginx 실습](lessons/06-nginx.md)
 
 ### 정상 흐름을 화면에서 확인하기
 

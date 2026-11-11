@@ -1,6 +1,6 @@
 import { StrictMode, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router';
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from 'react-router';
 import { errorMessage, useQuery, write } from './api';
 import { BoardDetail, BoardList, NewPost } from './board/Board';
 import { DailyProductionReport } from './mes/DailyProductionReport';
@@ -18,7 +18,7 @@ function App() {
   return (
     <Routes>
       <Route element={<AppLayout session={session} refresh={refresh} />}>
-        <Route index element={<Navigate to="/board" replace />} />
+        <Route index element={<HomeRoute />} />
         <Route path="board">
           <Route index element={<BoardList username={username} />} />
           <Route path="new" element={<NewPost username={username} />} />
@@ -35,6 +35,13 @@ function App() {
       </Route>
     </Routes>
   );
+}
+
+function HomeRoute() {
+  const { hash } = useLocation();
+  const legacyPath = hash.slice(1);
+  const destination = /^\/(?:board|mes)(?:[/?]|$)/i.test(legacyPath) ? legacyPath : '/board';
+  return <Navigate to={destination} replace />;
 }
 
 function AppLayout({ session, refresh }: { session?: Session; refresh: () => void }) {
@@ -153,5 +160,5 @@ function SessionMenu({ username, refresh }: { username?: string | null; refresh:
 }
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><HashRouter><App /></HashRouter></StrictMode>,
+  <StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>,
 );
