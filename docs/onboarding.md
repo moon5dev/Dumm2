@@ -36,6 +36,7 @@ ERP 실적 수신기는 첫 요청에 한 번 503을 반환하고 이후에는 �
 | TanStack Table · 서버 정렬과 페이지 | 뒤 페이지에 있는 작업이 수량 오름차순의 첫 행이어야 한다. | [MES 그리드 수업](lessons/04-mes-grid.md)에서 품목 필터, DB 정렬, 페이지 조회 순서를 따라간다. |
 | React Router · 경로와 검색 조건 | 필터를 걸고 상세를 본 뒤 뒤로 간다. | [화면 라우팅 수업](lessons/05-react-router.md)에서 URL로 검색을 복원하는 흐름과 직접 접속을 확인한다. |
 | Nginx · 리버스 프록시 | 페이지는 열리는데 목록이 502나 504를 반환한다. | [Nginx 수업](lessons/06-nginx.md)에서 화면 파일과 API가 어느 컨테이너에서 응답하는지 확인한다. |
+| Kubernetes · 배포와 장애 복구 | 교대 중에 새 앱을 올리다가 DB가 끊겼다. | [Kubernetes 수업](lessons/08-kubernetes-delivery.md)에서 readiness로 트래픽이 빠지는 것과 PVC를 다시 붙여 기존 실적을 읽는 것을 확인한다. 잘못된 이미지도 올려 보고 롤백한다. |
 | Docker · GitHub Actions · 비밀번호 | 새 버전을 올리고 이전 이미지로 복귀해야 한다. | [CI](../.github/workflows/ci.yml)에서 검증 순서와 임시 DB 자격증명 생성 위치를 찾고, [롤백 실습](production-lab.md#5-ci와-이미지-롤백)에서 구버전이 읽어야 할 데이터 조건을 설명한다. |
 
 ## 테스트를 고르는 법

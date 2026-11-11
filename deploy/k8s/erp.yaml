@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: erp-sender
+spec:
+  selector:
+    app: dumm2-erp-sender
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: erp-sender
+spec:
+  selector:
+    matchLabels:
+      app: dumm2-erp-sender
+  template:
+    metadata:
+      labels:
+        app: dumm2-erp-sender
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: sender
+          image: dumm2-erp-sender:lab
+          imagePullPolicy: Never
+          env:
+            - name: MES_BASE_URL
+              value: http://app:8080
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wiremock
+spec:
+  selector:
+    app: dumm2-wiremock
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wiremock
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dumm2-wiremock
+  template:
+    metadata:
+      labels:
+        app: dumm2-wiremock
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: wiremock
+          image: wiremock/wiremock:3.13.2
+          env:
+            - name: JAVA_OPTS
+              value: -Xmx192m
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /__admin/health, port: http}
+            periodSeconds: 3
+          volumeMounts:
+            - name: mappings
+              mountPath: /home/wiremock/mappings
+              readOnly: true
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 384Mi}
+      volumes:
+        - name: mappings
+          configMap:
+            name: wiremock-mappings

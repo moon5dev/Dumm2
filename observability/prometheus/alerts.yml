@@ -2,12 +2,12 @@ groups:
   - name: dumm2
     rules:
       - alert: Dumm2ScrapeDown
-        expr: up{job="dumm2"} == 0
+        expr: absent(up{job="dumm2"} == 1)
         for: 30s
         labels:
           severity: critical
         annotations:
-          summary: "Dumm2의 메트릭을 30초 이상 수집하지 못했습니다."
+          summary: "30초 이상 메트릭을 수집할 수 있는 Dumm2 대상이 없습니다."
       - alert: Dumm2HighServerErrorRate
         expr: |
           (

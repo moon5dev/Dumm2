@@ -4,6 +4,10 @@ const orderPath = '/api/erp/production-orders';
 const mesOrderUrl = new URL(orderPath, process.env.MES_BASE_URL ?? 'http://app:8080');
 
 createServer(async (request, response) => {
+  if (request.method === 'GET' && request.url === '/healthz') {
+    response.writeHead(204).end();
+    return;
+  }
   if (request.method !== 'POST' || request.url !== orderPath) {
     response.writeHead(404).end();
     return;

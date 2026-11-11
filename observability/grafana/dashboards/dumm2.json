@@ -9,7 +9,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "editable": false,
   "refresh": "5s",
   "time": {
@@ -51,7 +51,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "up{job=\"dumm2\"}",
+          "expr": "max(up{job=\"dumm2\"}) or vector(0)",
           "legendFormat": "",
           "editorMode": "code",
           "instant": true,

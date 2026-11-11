@@ -22,8 +22,8 @@
 ## 코드 따라 읽기
 
 1. `Dockerfile`의 `nginx` 단계는 React 빌드 결과를 복사하고, `app` 단계는 Spring JAR를 실행한다. Compose에서 호스트 8080이 어느 서비스에 연결되는지 확인한다. [Dockerfile](../../Dockerfile) · [Compose 설정](../../compose.yaml)
-2. Nginx의 `/assets/`는 파일명에 해시가 붙은 JS·CSS를 캐시하고, 첫 HTML은 다음 방문에 재검증한다. 같은 파일의 URL과 내용이 같이 바뀌는 이유를 빌드 결과에서 확인한다. [Nginx 설정](../../nginx/default.conf)
-3. `server app:8080 resolve`는 Docker 내장 DNS에서 `app` 주소를 다시 조회한다. `proxy_connect_timeout 3s`로 연결 대기 시간을 제한한다. Spring이 시작하는 동안에는 API가 잠시 502나 504를 반환할 수 있다. [Nginx upstream resolve](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve) · [Docker 내장 DNS](https://docs.docker.com/engine/network/#dns-services)
+2. Nginx의 `/assets/`는 파일명에 해시가 붙은 JS·CSS를 캐시하고, 첫 HTML은 다음 방문에 재검증한다. 같은 파일의 URL과 내용이 같이 바뀌는 이유를 빌드 결과에서 확인한다. [Nginx 설정](../../nginx/default.conf.template)
+3. Nginx 이미지가 시작할 때 컨테이너의 DNS와 환경변수를 설정에 채운다. Compose에서는 `server app:8080 resolve`가 Docker 내장 DNS에서 `app` 주소를 다시 조회한다. `proxy_connect_timeout 3s`로 연결 대기 시간을 제한한다. Spring이 시작하는 동안에는 API가 잠시 502나 504를 반환할 수 있다. [Nginx upstream resolve](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#resolve) · [Docker 내장 DNS](https://docs.docker.com/engine/network/#dns-services) · [Kubernetes 실습](08-kubernetes-delivery.md)
 
 ## 직접 재현하기
 

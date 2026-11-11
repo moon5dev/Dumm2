@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - prometheus.yml=prometheus/kubernetes.yml
+      - prometheus/alerts.yml
+  - name: tempo-config
+    files:
+      - tempo/tempo.yml
+  - name: grafana-datasources
+    files:
+      - grafana/provisioning/datasources/prometheus.yml
+  - name: grafana-providers
+    files:
+      - grafana/provisioning/dashboards/dumm2.yml
+  - name: grafana-dashboards
+    files:
+      - grafana/dashboards/dumm2.json

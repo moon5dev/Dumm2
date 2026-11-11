@@ -1,13 +1,13 @@
 upstream dumm2_api {
     zone dumm2_api 64k;
-    resolver 127.0.0.11 valid=5s ipv6=off;
-    server app:8080 resolve;
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=5s ipv6=off;
+    server ${DUMM2_NGINX_APP_HOST}:8080 resolve;
 }
 
 upstream dumm2_erp_sender {
     zone dumm2_erp_sender 64k;
-    resolver 127.0.0.11 valid=5s ipv6=off;
-    server erp-sender:8080 resolve;
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=5s ipv6=off;
+    server ${DUMM2_NGINX_ERP_HOST}:8080 resolve;
 }
 
 server {
@@ -37,6 +37,10 @@ server {
     }
 
     location /actuator/ {
+        return 404;
+    }
+
+    location ~ ^/(livez|readyz)$ {
         return 404;
     }
 

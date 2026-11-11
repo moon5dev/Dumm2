@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dumm2
+resources:
+  - namespace.yaml
+  - app.yaml
+  - edge.yaml
+  - postgres.yaml
+  - erp.yaml
+  - monitoring.yaml
+  - ../../integration/wiremock
+  - ../../observability
+configMapGenerator:
+  - name: app-settings
+    literals:
+      - SERVER_ADDRESS=0.0.0.0
+      - SERVER_SHUTDOWN=graceful
+      - SPRING_PROFILES_ACTIVE=postgres,observability
+      - SPRING_CONFIG_IMPORT=configtree:/run/secrets/
+      - SPRING_FLYWAY_CONNECTRETRIES=12
+      - SPRING_FLYWAY_CONNECTRETRIESINTERVAL=5s
+      - SPRING_DATASOURCE_HIKARI_CONNECTIONTIMEOUT=2000
+      - DUMM2_DB_URL=jdbc:postgresql://postgres:5432/dumm2
+      - DUMM2_ERP_ENABLED=true
+      - DUMM2_ERP_BASE_URL=http://wiremock:8080
+      - DUMM2_OTLP_ENABLED=true
+      - DUMM2_OTLP_ENDPOINT=http://tempo:4318/v1/traces
+      - DUMM2_TRACE_SAMPLE_RATE=1.0
+      - MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED=true
+      - MANAGEMENT_ENDPOINT_HEALTH_PROBES_ADDADDITIONALPATHS=true
+      - MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE=readinessState,db

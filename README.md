@@ -20,6 +20,7 @@ ERP 실적 수신기는 첫 발송에 한 번 503을 반환한 뒤 정상 응답
 | 이런 상황이라면 | 볼 곳 |
 |---|---|
 | ERP가 같은 생산오더를 다시 보내거나 접수 후 관리계획서가 바뀌었다 | [ERP 생산오더로 MES 작업지시 열기](docs/lessons/07-erp-order-intake.md) |
+| 배포나 DB 장애 중 앱이 요청을 받는지, 기존 실적은 복구되는지 확인하고 싶다 | [Kubernetes에서 한 건의 생산오더를 운영하기](docs/lessons/08-kubernetes-delivery.md) |
 | 완료 버튼을 두 번 눌렀거나 ERP 응답이 끊겼다 | [실적 중복 처리와 ERP 재전송](docs/lessons/01-completion-and-outbox.md) |
 | Grafana에서 응답 시간 지연을 찾았고, 개별 요청을 따라가고 싶다 | [Tempo 추적 실습](docs/production-lab.md#3-grafana에서-요청-따라가기) |
 | 데이터가 늘어난 뒤 조회가 느려졌다 | [p95부터 SQL 실행계획까지](docs/lessons/02-reading-a-slow-query.md) |
@@ -35,6 +36,7 @@ ERP 실적 수신기는 첫 발송에 한 번 503을 반환한 뒤 정상 응답
 | 실행 방식 | 브라우저 주소 | 화면과 API |
 |---|---|---|
 | Docker Compose | `http://127.0.0.1:8080` | Nginx가 React 화면을 제공합니다. 생산오더 전송은 `erp-sender`를 거쳐 Spring Boot로 들어가고, 나머지 API는 Spring Boot에 직접 연결됩니다. |
+| Kubernetes 실습 | `http://127.0.0.1:8080` | 로컬 kind 클러스터에서 같은 앱을 실행하고 `port-forward`로 Nginx에 접속합니다. |
 | `bootRun`과 `npm run dev` | `http://localhost:5173` | Vite가 화면을 제공하고 API 요청을 8080의 Spring Boot로 전달합니다. 기본 단독 실행은 H2를 사용합니다. |
 
 JDK 17과 Node.js 22.12 이상을 사용합니다. 아래 명령은 저장소 루트에서 실행합니다. macOS에서 기본 Java가 다르면 먼저 `export JAVA_HOME="$(/usr/libexec/java_home -v 17)"`을 실행합니다.
@@ -64,6 +66,17 @@ npm run dev
 ```
 
 JAR 실행 후에는 [http://127.0.0.1:8080](http://127.0.0.1:8080)을 엽니다. 위 명령 기준 DB는 `backend/data/dumm2.mv.db`에 남습니다.
+
+## Kubernetes 실습
+
+Docker·kind·kubectl을 준비한 뒤 저장소 루트에서 아래 명령을 실행합니다. Windows에서는 Docker Desktop과 WSL 2를 사용합니다.
+
+```bash
+bash deploy/k8s/up.sh
+kubectl --kubeconfig .env.kind/kubeconfig -n dumm2 port-forward svc/nginx 8080:80
+```
+
+[모의 ERP](http://127.0.0.1:8080/erp/orders)에서 `demo`와 `.env.kind/demo-password` 파일의 값으로 로그인합니다. 실습 전용 kubeconfig와 비밀번호는 `.env.kind/`에 생성되고 Git에서 제외됩니다. 앱, PostgreSQL, ERP 시뮬레이터와 관측 도구가 별도 Pod에서 실행됩니다. 첫 주문을 완료한 뒤 DB 중단·경보·복구, 잘못된 이미지 롤백, 백업 복원 순서로 실습합니다. [Kubernetes 수업](docs/lessons/08-kubernetes-delivery.md)
 
 ## 앱 모니터링
 
@@ -117,7 +130,8 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 | 글 등록, 제목 검색, 페이지 이동, 수정·삭제 | [게시판 화면](frontend/src/board/Board.tsx) → [REST 컨트롤러](backend/src/main/java/dev/moon5/dumm2/board/PostController.java) → [서비스](backend/src/main/java/dev/moon5/dumm2/board/PostService.java) |
 | 세션 로그인과 CSRF | [React 요청 코드](frontend/src/api.ts) → [Spring Security 설정](backend/src/main/java/dev/moon5/dumm2/auth/SecurityConfig.java) |
 | 화면 경로, 상세 주소, URL 검색 조건 | [라우트와 공통 레이아웃](frontend/src/main.tsx) · [게시판 검색](frontend/src/board/Board.tsx) · [일일 실적표 조회](frontend/src/mes/DailyProductionReport.tsx) |
-| Nginx의 React 파일 제공과 API 프록시 | [Nginx 설정](nginx/default.conf) · [이미지 빌드](Dockerfile) · [실습](docs/lessons/06-nginx.md) |
+| Nginx의 React 파일 제공과 API 프록시 | [Nginx 설정](nginx/default.conf.template) · [이미지 빌드](Dockerfile) · [실습](docs/lessons/06-nginx.md) |
+| Kubernetes 배포, 앱 준비 상태, PostgreSQL PVC | [Kustomize](deploy/k8s/kustomization.yaml) · [앱](deploy/k8s/app.yaml) · [DB](deploy/k8s/postgres.yaml) · [CI](.github/workflows/kubernetes.yml) |
 | 첨부파일 저장과 다운로드 | [첨부 엔티티](backend/src/main/java/dev/moon5/dumm2/board/Attachment.java) · [첨부파일 통합 테스트](backend/src/test/java/dev/moon5/dumm2/board/BoardFlowTest.java) |
 | 공용 라우팅과 품목별 관리계획서 | [초기 데이터](backend/src/main/java/dev/moon5/dumm2/mes/MesSeed.java) · [관리계획서 규칙](backend/src/main/java/dev/moon5/dumm2/mes/ControlPlan.java) |
 | 승인된 계획의 런시트 조회와 A4 인쇄 | [런시트 조합](backend/src/main/java/dev/moon5/dumm2/mes/MesService.java) → [MES 화면](frontend/src/mes/Mes.tsx) |

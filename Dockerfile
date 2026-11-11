@@ -6,7 +6,11 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM nginx:1.30.6-alpine AS nginx
-COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
+    NGINX_ENVSUBST_FILTER="^(NGINX_LOCAL_RESOLVERS|DUMM2_NGINX_APP_HOST|DUMM2_NGINX_ERP_HOST)$" \
+    DUMM2_NGINX_APP_HOST=app \
+    DUMM2_NGINX_ERP_HOST=erp-sender
+COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=frontend /app/frontend/dist/ /usr/share/nginx/html/
 
 FROM node:24-alpine AS erp-sender

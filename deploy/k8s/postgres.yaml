@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  clusterIP: None
+  selector:
+    app: dumm2-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dumm2-postgres
+  template:
+    metadata:
+      labels:
+        app: dumm2-postgres
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: dumm2
+            - name: POSTGRES_USER
+              value: dumm2
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/DUMM2_DB_PASSWORD
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: db-password
+              mountPath: /run/secrets
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, '127.0.0.1', -U, dumm2, -d, dumm2]
+            periodSeconds: 2
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 384Mi}
+      volumes:
+        - name: db-password
+          secret:
+            secretName: dumm2-credentials
+            items:
+              - key: DUMM2_DB_PASSWORD
+                path: DUMM2_DB_PASSWORD
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi

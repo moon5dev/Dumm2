@@ -20,7 +20,8 @@ class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/index.html", "/assets/**", "/api/session", "/api/csrf", "/error")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/prometheus").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/prometheus", "/livez", "/readyz")
+                        .permitAll()
                         .requestMatchers(HttpMethod.GET, "/board/**", "/mes/**", "/erp/**").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/board/**", "/mes/**", "/erp/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/board/**", "/api/mes/**").permitAll()

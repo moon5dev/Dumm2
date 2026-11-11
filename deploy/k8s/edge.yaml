@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx
+spec:
+  selector:
+    app: dumm2-nginx
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx
+spec:
+  selector:
+    matchLabels:
+      app: dumm2-nginx
+  template:
+    metadata:
+      labels:
+        app: dumm2-nginx
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: nginx
+          image: dumm2-nginx:lab
+          imagePullPolicy: Never
+          env:
+            - name: DUMM2_NGINX_APP_HOST
+              value: app.dumm2.svc.cluster.local
+            - name: DUMM2_NGINX_ERP_HOST
+              value: erp-sender.dumm2.svc.cluster.local
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet: {path: /, port: http}
+          resources:
+            requests: {cpu: 25m, memory: 24Mi}
+            limits: {memory: 96Mi}
