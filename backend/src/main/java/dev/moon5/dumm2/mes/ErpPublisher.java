@@ -26,7 +26,7 @@ import org.springframework.web.client.RestClientException;
 class ErpPublisher {
     private static final Logger log = LoggerFactory.getLogger(ErpPublisher.class);
 
-    record ProductionCompleted(UUID eventId, String eventType, WorkOrders.Result result) {}
+    record ProductionCompleted(UUID eventId, String eventType, String erpOrderNumber, WorkOrders.Result result) {}
 
     private final ErpOutbox outbox;
     private final RestClient erp;
@@ -57,7 +57,7 @@ class ErpPublisher {
         try {
             status = erp.post().uri("/production-results").contentType(MediaType.APPLICATION_JSON)
                     .header("Idempotency-Key", claim.id().toString())
-                    .body(new ProductionCompleted(claim.id(), "production.completed", claim.result()))
+                    .body(new ProductionCompleted(claim.id(), "production.completed", claim.erpOrderNumber(), claim.result()))
                     .exchange((request, response) -> response.getStatusCode());
         } catch (RestClientException error) {
             fail(claim, NestedExceptionUtils.getMostSpecificCause(error).getClass().getSimpleName());

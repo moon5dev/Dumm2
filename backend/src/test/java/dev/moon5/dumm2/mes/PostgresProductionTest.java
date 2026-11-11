@@ -5,6 +5,7 @@ import java.sql.DriverManager;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -27,6 +28,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -36,6 +38,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,6 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(PostgresProductionTest.Containers.class)
 class PostgresProductionTest {
     private static final String ORDERS = "/api/mes/work-orders";
+    private static final String ERP_ORDERS = "/api/erp/production-orders";
     private static final WireMockServer ERP = new WireMockServer(0);
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -92,12 +96,48 @@ class PostgresProductionTest {
                     """);
             var upgraded = Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                     .schemas("upgrade_test").load();
-            assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(4);
+            assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(5);
             try (var rows = sql.executeQuery("select title from upgrade_test.post")) {
                 assertThat(rows.next()).isTrue();
                 assertThat(rows.getString(1)).isEqualTo("V1 data");
             }
         }
+    }
+
+    @Test
+    void receivesConcurrentErpOrdersOnceAndRejectsChangedPayload() throws Exception {
+        var session = login();
+        var csrf = csrf(session);
+        var payload = """
+                {"orderNumber":"ERP-CONCURRENT","itemCode":"DM-200","quantity":75}
+                """;
+        var start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(() -> {
+                start.await();
+                return receiveOrder(session, csrf, payload);
+            });
+            var second = pool.submit(() -> {
+                start.await();
+                return receiveOrder(session, csrf, payload);
+            });
+            start.countDown();
+            var firstReceipt = first.get(8, TimeUnit.SECONDS);
+            var secondReceipt = second.get(8, TimeUnit.SECONDS);
+            assertThat(List.of(firstReceipt.getStatus(), secondReceipt.getStatus())).containsExactlyInAnyOrder(201, 200);
+            assertThat(firstReceipt.getContentAsString()).isEqualTo(secondReceipt.getContentAsString());
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(db.sql("select count(*) from work_order where erp_order_number = 'ERP-CONCURRENT'")
+                .query(Long.class).single()).isEqualTo(1);
+        assertThat(receiveOrder(session, csrf, payload.replace("75", "76")).getStatus()).isEqualTo(409);
+        assertThat(receiveOrder(session, csrf, payload.replace("DM-200", "DM-100")).getStatus()).isEqualTo(409);
+        assertThat(receiveOrder(session, csrf, payload.replace("75", "75.5")).getStatus()).isEqualTo(400);
+        mvc.perform(post(ORDERS).session(session).header("X-CSRF-TOKEN", csrf)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test
@@ -109,21 +149,19 @@ class PostgresProductionTest {
                 .whenScenarioStateIs("Unavailable").willReturn(aResponse().withStatus(503)));
         var session = login();
         var csrf = csrf(session);
-        long plan = db.sql("select id from control_plan where item_code = 'DM-100' and revision = 1")
-                .query(Long.class).single();
         long draft = db.sql("select id from control_plan where item_code = 'DM-100' and revision = 2")
                 .query(Long.class).single();
 
-        mvc.perform(post(ORDERS).session(session).header("X-CSRF-TOKEN", csrf)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"controlPlanId\":" + draft + ",\"quantity\":100}"))
-                .andExpect(status().isConflict());
-        var response = mvc.perform(post(ORDERS).session(session).header("X-CSRF-TOKEN", csrf)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"controlPlanId\":" + plan + ",\"quantity\":100}"))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        var orderId = UUID.fromString(json.readTree(response).path("id").asText());
+        var erpOrder = """
+                {"orderNumber":"ERP-PINNED","itemCode":"DM-100","quantity":100}
+                """;
+        assertThat(receiveOrder(session, csrf, erpOrder.replace("DM-100", "UNKNOWN")).getStatus()).isEqualTo(409);
+        var receipt = receiveOrder(session, csrf, erpOrder);
+        assertThat(receipt.getStatus()).isEqualTo(201);
+        var order = json.readTree(receipt.getContentAsString());
+        assertThat(order.path("planRevision").asInt()).isEqualTo(1);
+        var orderId = UUID.fromString(order.path("id").asText());
+        assertThat(receipt.getHeader("Location")).isEqualTo(ORDERS + "/" + orderId);
 
         db.sql("update control_plan set status = 'APPROVED' where id = :id").param("id", draft).update();
         var completion = ORDERS + "/" + orderId + "/completion";
@@ -132,6 +170,12 @@ class PostgresProductionTest {
         var start = new CountDownLatch(1);
         var pool = Executors.newFixedThreadPool(2);
         try {
+            var replay = receiveOrder(session, csrf, erpOrder);
+            assertThat(replay.getStatus()).isEqualTo(200);
+            assertThat(replay.getContentAsString()).isEqualTo(receipt.getContentAsString());
+            var nextOrder = receiveOrder(session, csrf, erpOrder.replace("ERP-PINNED", "ERP-NEW-REVISION"));
+            assertThat(nextOrder.getStatus()).isEqualTo(201);
+            assertThat(json.readTree(nextOrder.getContentAsString()).path("planRevision").asInt()).isEqualTo(2);
             var first = pool.submit(() -> complete(start, completion, session, csrf, payload));
             var second = pool.submit(() -> complete(start, completion, session, csrf, payload));
             start.countDown();
@@ -151,6 +195,7 @@ class PostgresProductionTest {
                 assertThat(deliveryStatus(eventId)).isEqualTo("FAILED"));
         mvc.perform(get(ORDERS + "/" + orderId))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.order.planRevision").value(1))
+                .andExpect(jsonPath("$.order.erpOrderNumber").value("ERP-PINNED"))
                 .andExpect(jsonPath("$.result.goodQuantity").value(100))
                 .andExpect(jsonPath("$.erp.attempts").value(3));
         ERP.verify(3, postRequestedFor(urlEqualTo("/production-results"))
@@ -163,7 +208,8 @@ class PostgresProductionTest {
         await().atMost(Duration.ofSeconds(6)).untilAsserted(() ->
                 assertThat(deliveryStatus(eventId)).isEqualTo("SENT"));
         ERP.verify(4, postRequestedFor(urlEqualTo("/production-results"))
-                .withHeader("Idempotency-Key", equalTo(eventId.toString())));
+                .withHeader("Idempotency-Key", equalTo(eventId.toString()))
+                .withRequestBody(matchingJsonPath("$.erpOrderNumber", equalTo("ERP-PINNED"))));
         mvc.perform(get("/api/mes/production-results").param("itemCode", "DM-100"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
 
@@ -214,6 +260,12 @@ class PostgresProductionTest {
                         .contentType(MediaType.APPLICATION_JSON).content(payload))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.goodQuantity").value(100))
                 .andReturn().getResponse().getContentAsString();
+    }
+
+    private MockHttpServletResponse receiveOrder(MockHttpSession session, String csrf, String payload) throws Exception {
+        return mvc.perform(post(ERP_ORDERS).session(session).header("X-CSRF-TOKEN", csrf)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andReturn().getResponse();
     }
 
     private String deliveryStatus(UUID eventId) {

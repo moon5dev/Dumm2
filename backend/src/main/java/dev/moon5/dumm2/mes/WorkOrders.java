@@ -5,18 +5,22 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class WorkOrders {
     private static final String ORDER_LIST = """
-            select w.id, w.item_code, w.plan_revision, w.quantity, w.released_at,
+            select w.id, w.item_code, w.plan_revision, w.quantity, w.released_at, w.erp_order_number,
                    r.work_order_id is not null as completed, r.completed_at, e.status as erp_status
             from work_order w
             left join production_result r on r.work_order_id = w.id
@@ -39,7 +43,7 @@ class WorkOrders {
     }
 
     record Order(UUID id, long controlPlanId, String itemCode, int planRevision, int quantity,
-                 BigDecimal torqueMin, BigDecimal torqueMax, OffsetDateTime releasedAt) {
+                 BigDecimal torqueMin, BigDecimal torqueMax, OffsetDateTime releasedAt, String erpOrderNumber) {
         Result recordResult(UUID requestId, BigDecimal torque, OffsetDateTime completedAt) {
             boolean passed = torque.compareTo(torqueMin) >= 0 && torque.compareTo(torqueMax) <= 0;
             return new Result(id, requestId, itemCode, torque.setScale(3), passed ? quantity : 0,
@@ -58,38 +62,67 @@ class WorkOrders {
                    boolean completed, String erpStatus) {}
 
     record GridRow(UUID id, String itemCode, int planRevision, int quantity, OffsetDateTime releasedAt,
-                   boolean completed, OffsetDateTime completedAt, String erpStatus) {}
+                   boolean completed, OffsetDateTime completedAt, String erpStatus, String erpOrderNumber) {}
 
     record Detail(Order order, Result result, ErpOutbox.Delivery erp) {}
+
+    record Receipt(Order order, boolean created) {}
 
     private final ControlPlanRepository plans;
     private final JdbcClient db;
     private final ErpOutbox outbox;
+    private final TransactionTemplate intakeTransaction;
 
-    WorkOrders(ControlPlanRepository plans, JdbcClient db, ErpOutbox outbox) {
+    WorkOrders(ControlPlanRepository plans, JdbcClient db, ErpOutbox outbox,
+               PlatformTransactionManager transactionManager) {
         this.plans = plans;
         this.db = db;
         this.outbox = outbox;
+        this.intakeTransaction = new TransactionTemplate(transactionManager);
     }
 
-    @Transactional
-    Order release(long planId, int quantity) {
-        var plan = plans.findById(planId).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "관리계획서를 찾을 수 없습니다."));
-        if (plan.status != ControlPlan.Status.APPROVED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "승인된 관리계획서만 발행에 사용할 수 있습니다.");
+    Receipt receive(String erpOrderNumber, String itemCode, int quantity) {
+        var number = erpOrderNumber.strip();
+        var item = itemCode.strip();
+        try {
+            return intakeTransaction.execute(status -> findErpOrder(number)
+                    .map(order -> replay(order, item, quantity))
+                    .orElseGet(() -> new Receipt(insertErpOrder(number, item, quantity), true)));
+        } catch (DuplicateKeyException duplicate) {
+            // A concurrent insert won the unique key. Read it after rolling back this insert.
+            return findErpOrder(number).map(order -> replay(order, item, quantity)).orElseThrow(() -> duplicate);
         }
+    }
+
+    private Optional<Order> findErpOrder(String erpOrderNumber) {
+        return db.sql("select * from work_order where erp_order_number = :number")
+                .param("number", erpOrderNumber).query(Order.class).optional();
+    }
+
+    private Receipt replay(Order order, String itemCode, int quantity) {
+        if (!order.itemCode().equals(itemCode) || order.quantity() != quantity) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "같은 ERP 주문번호에 다른 품목 또는 수량이 등록돼 있습니다.");
+        }
+        return new Receipt(order, false);
+    }
+
+    private Order insertErpOrder(String erpOrderNumber, String itemCode, int quantity) {
+        var plan = plans.findFirstByItemCodeAndStatusOrderByRevisionDesc(itemCode, ControlPlan.Status.APPROVED)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "해당 품목의 승인된 관리계획서를 찾을 수 없습니다."));
         var torque = plan.points.stream().filter(point -> point.name.equals("체결 토크")).toList();
         if (torque.size() != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "체결 토크 기준이 하나인 계획서가 필요합니다.");
         }
 
-        var order = new Order(UUID.randomUUID(), planId, plan.itemCode, plan.revision, quantity,
-                torque.get(0).lowerLimit, torque.get(0).upperLimit, OffsetDateTime.now(ZoneOffset.UTC));
+        var order = new Order(UUID.randomUUID(), plan.id, plan.itemCode, plan.revision, quantity,
+                torque.get(0).lowerLimit, torque.get(0).upperLimit,
+                OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS), erpOrderNumber);
         db.sql("""
                 insert into work_order (id, control_plan_id, item_code, plan_revision, quantity,
-                                        torque_min, torque_max, released_at)
-                values (:id, :controlPlanId, :itemCode, :planRevision, :quantity, :torqueMin, :torqueMax, :releasedAt)
+                                        torque_min, torque_max, released_at, erp_order_number)
+                values (:id, :controlPlanId, :itemCode, :planRevision, :quantity,
+                        :torqueMin, :torqueMax, :releasedAt, :erpOrderNumber)
                 """).paramSource(order).update();
         return order;
     }

@@ -52,8 +52,11 @@ jobs:
                [[ "$index_html" == *'id="root"'* ]] &&
                page_html=$(curl -fsS http://127.0.0.1:8080/mes/orders) &&
                [[ "$page_html" == "$index_html" ]] &&
+               erp_html=$(curl -fsS http://127.0.0.1:8080/erp/orders) &&
+               [[ "$erp_html" == "$index_html" ]] &&
                curl -fsS http://127.0.0.1:8080/api/mes/control-plans >/dev/null &&
                curl -fsS http://127.0.0.1:8080/api/session | jq -e '.loginEnabled == false' >/dev/null &&
+               [[ "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8080/api/erp/production-orders)" == 403 ]] &&
                curl -fsS http://127.0.0.1:3000/api/dashboards/uid/dumm2-board >/dev/null &&
                curl -fsS -G http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="dumm2"}' |
                  jq -e '.data.result[0].value[1] == "1"' >/dev/null; then

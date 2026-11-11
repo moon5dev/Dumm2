@@ -8,8 +8,17 @@ services:
     image: ${DUMM2_NGINX_IMAGE:-dumm2-nginx:local}
     depends_on:
       - app
+      - erp-sender
     ports:
       - "127.0.0.1:8080:80"
+
+  erp-sender:
+    build:
+      context: .
+      target: erp-sender
+    image: ${DUMM2_ERP_SENDER_IMAGE:-dumm2-erp-sender:local}
+    environment:
+      MES_BASE_URL: http://app:8080
 
   app:
     build:

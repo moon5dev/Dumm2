@@ -17,7 +17,7 @@ class WorkOrderRulesTest {
 
     private final WorkOrders.Order order = new WorkOrders.Order(
             ORDER_ID, 1, "DM-100", 1, 100, new BigDecimal("0.300"), new BigDecimal("0.450"),
-            OffsetDateTime.parse("2026-01-01T00:00:00Z"));
+            OffsetDateTime.parse("2026-01-01T00:00:00Z"), null);
 
     @ParameterizedTest
     @CsvSource({"0.299, 0, 100", "0.300, 100, 0", "0.320, 100, 0", "0.450, 100, 0", "0.451, 0, 100"})

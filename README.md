@@ -1,17 +1,17 @@
 # Dumm2
 
-게시판과 mini-MES를 한 앱에서 실행하는 웹 개발 예제입니다. React + TypeScript 화면과 Spring Boot 백엔드가 REST API로 연결됩니다. React Router의 `BrowserRouter`가 `/board`와 `/mes` 화면 사이의 이동을 관리합니다. 단독 실행은 H2를 사용하고, Compose 실습은 PostgreSQL과 Flyway를 사용합니다.
+게시판, 모의 ERP, mini-MES를 실습하는 웹 개발 예제입니다. React + TypeScript 화면과 Spring Boot 백엔드가 REST API로 연결됩니다. React Router의 `BrowserRouter`가 `/board`, `/erp`, `/mes` 화면 사이의 이동을 관리합니다. 단독 실행은 H2를 사용하고, Compose 실습은 PostgreSQL과 Flyway를 사용합니다.
 
 처음에는 아래 화면 실습부터 따라가세요. 한 건을 완료하고 ERP를 잠시 멈춰보면, 생산실적 저장과 ERP 전송이 각각 무엇인지 확인할 수 있습니다. 실행 환경이 없을 때는 [온보딩](docs/onboarding.md)에서 코드와 테스트를 따라갑니다.
 
 ## 첫 화면 실습
 
 1. [앱 모니터링](#앱-모니터링)의 절차로 루트 `.env`에 DB 비밀번호와 데모 로그인 비밀번호를 준비하고 `docker compose up --build -d`를 실행합니다.
-2. `docker compose ps`에서 `postgres`의 `healthy`와 `nginx`·`app`의 `Up`을 확인합니다. 브라우저에서는 8080의 작업지시 화면을 열고 `demo`로 로그인합니다. [작업지시 화면](http://127.0.0.1:8080/mes/orders)
-3. DM-100 Rev. 1 작업지시 두 건을 각각 100개 발행합니다. 한 건은 토크 `0.320`, 다른 한 건은 `0.200`으로 **실적 등록**하고 양품·불량 수량을 비교합니다. [버튼과 예상 결과](docs/production-lab.md#정상-흐름을-화면에서-확인하기)
-4. 두 건 모두 **ERP 전송 완료**가 되는 것을 확인한 뒤, 모의 ERP를 멈추고 새 작업을 완료합니다. **작업지시 완료 · ERP 실패**를 확인하고 ERP를 복구해 같은 실적을 재전송합니다. [ERP 실패와 복구](docs/production-lab.md#2-erp-실패와-복구)
+2. `docker compose ps`에서 `postgres`의 `healthy`와 `nginx`·`app`·`erp-sender`의 `Up`을 확인합니다. 브라우저에서 모의 ERP 화면을 열고 `demo`로 로그인합니다. [모의 ERP](http://127.0.0.1:8080/erp/orders)
+3. 모의 ERP에서 DM-100 100개를 **MES로 전송**합니다. **MES 작업지시 열기**를 눌러 토크 `0.320`으로 **실적 등록**합니다. ERP에서 **새 주문번호**로 같은 품목 100개를 보내고, 이번에는 `0.200`으로 완료해 양품·불량을 비교합니다. [버튼과 예상 결과](docs/production-lab.md#정상-흐름을-화면에서-확인하기)
+4. 두 건 모두 **ERP 전송 완료**가 된 뒤, ERP 실적 수신기인 `wiremock`을 멈추고 새 작업을 완료합니다. **작업지시 완료 · ERP 실패**를 확인하고 수신기를 복구해 같은 실적을 재전송합니다. [ERP 실패와 복구](docs/production-lab.md#2-erp-실패와-복구)
 
-기본 모의 ERP는 첫 발송에 한 번 503을 반환한 뒤 정상 응답합니다. 앱이 자동 재시도하므로 평소에는 **ERP 전송 완료**가 됩니다. 실패 상태를 관찰하려면 4번처럼 장애를 직접 만들어야 합니다.
+ERP 실적 수신기는 첫 발송에 한 번 503을 반환한 뒤 정상 응답합니다. 앱이 자동 재시도하므로 평소에는 **ERP 전송 완료**가 됩니다. 실패 상태를 관찰하려면 4번처럼 장애를 직접 만들어야 합니다.
 
 ## 문제로 찾아보기
 
@@ -19,6 +19,7 @@
 
 | 이런 상황이라면 | 볼 곳 |
 |---|---|
+| ERP가 같은 생산오더를 다시 보내거나 접수 후 관리계획서가 바뀌었다 | [ERP 생산오더로 MES 작업지시 열기](docs/lessons/07-erp-order-intake.md) |
 | 완료 버튼을 두 번 눌렀거나 ERP 응답이 끊겼다 | [실적 중복 처리와 ERP 재전송](docs/lessons/01-completion-and-outbox.md) |
 | Grafana에서 응답 시간 지연을 찾았고, 개별 요청을 따라가고 싶다 | [Tempo 추적 실습](docs/production-lab.md#3-grafana에서-요청-따라가기) |
 | 데이터가 늘어난 뒤 조회가 느려졌다 | [p95부터 SQL 실행계획까지](docs/lessons/02-reading-a-slow-query.md) |
@@ -33,7 +34,7 @@
 
 | 실행 방식 | 브라우저 주소 | 화면과 API |
 |---|---|---|
-| Docker Compose | `http://127.0.0.1:8080` | Nginx가 React 화면을 제공하고 `/api/` 요청을 내부 Spring Boot로 전달합니다. PostgreSQL·모의 ERP·모니터링이 함께 실행됩니다. |
+| Docker Compose | `http://127.0.0.1:8080` | Nginx가 React 화면을 제공합니다. 생산오더 전송은 `erp-sender`를 거쳐 Spring Boot로 들어가고, 나머지 API는 Spring Boot에 직접 연결됩니다. |
 | `bootRun`과 `npm run dev` | `http://localhost:5173` | Vite가 화면을 제공하고 API 요청을 8080의 Spring Boot로 전달합니다. 기본 단독 실행은 H2를 사용합니다. |
 
 JDK 17과 Node.js 22.12 이상을 사용합니다. 아래 명령은 저장소 루트에서 실행합니다. macOS에서 기본 Java가 다르면 먼저 `export JAVA_HOME="$(/usr/libexec/java_home -v 17)"`을 실행합니다.
@@ -66,7 +67,7 @@ JAR 실행 후에는 [http://127.0.0.1:8080](http://127.0.0.1:8080)을 엽니다
 
 ## 앱 모니터링
 
-Docker Compose로 Nginx, Spring Boot, PostgreSQL, WireMock ERP, Prometheus, Grafana, Tempo를 함께 실행합니다. 처음에는 저장소 루트에 로컬 비밀번호를 생성합니다. `.env`는 Git과 Docker 빌드 컨텍스트에서 제외되며, 실행할 때만 필요한 컨테이너에 secret 파일로 전달됩니다.
+Docker Compose로 Nginx, Spring Boot, PostgreSQL, 모의 ERP(`erp-sender`와 `wiremock`), Prometheus, Grafana, Tempo를 함께 실행합니다. 처음에는 저장소 루트에 로컬 비밀번호를 생성합니다. `.env`는 Git과 Docker 빌드 컨텍스트에서 제외되며, 실행할 때만 필요한 컨테이너에 secret 파일로 전달됩니다.
 
 아래 생성 명령은 Bash 기준입니다. Windows에서는 Git Bash에서 실행하거나, 루트 `.env`에 `DUMM2_DB_PASSWORD`와 `DUMM2_DEMO_PASSWORD`를 서로 다른 비밀번호로 직접 설정합니다.
 
@@ -93,6 +94,7 @@ docker compose up --build -d
 | 화면에 **읽기 전용**이 뜬다 | 앱이 데모 비밀번호 없이 실행된 상태입니다. `.env`에 `DUMM2_DEMO_PASSWORD` 값을 넣고 `docker compose up -d --no-deps --force-recreate app`을 실행한 뒤 새로고침합니다. |
 | 8080 포트가 이미 사용 중이라고 나온다 | 로컬 `bootRun`이 켜져 있는지 확인하고 해당 터미널에서 종료한 뒤 `docker compose up -d nginx`를 다시 실행합니다. |
 | 화면은 열리지만 API 요청이 502·504를 반환한다 | `docker compose ps -a nginx app postgres`와 `docker compose logs --tail=60 nginx app`에서 Spring이 API를 받을 준비가 됐는지 확인합니다. |
+| ERP 생산오더 전송에서 502·504가 발생한다 | `docker compose ps -a erp-sender app`을 확인합니다. 복구 후에는 폼에 남아 있는 같은 주문번호로 다시 전송합니다. |
 
 - [Dumm2](http://127.0.0.1:8080)에서 게시판과 mini-MES의 관리계획서·런시트를 열어 요청을 발생시킵니다.
 - [Grafana 대시보드](http://127.0.0.1:3000/d/dumm2-board/dumm2)에서 앱 전체의 요청량, p95 응답 시간, 4xx·5xx를 확인합니다. 상단 **HTTP 범위**에서 게시판 또는 mini-MES만 볼 수 있습니다. JVM 힙과 DB 커넥션은 앱 공용 지표이고, 첨부파일 전송량은 게시판 지표로 별도 표시합니다.
@@ -119,7 +121,8 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 | 첨부파일 저장과 다운로드 | [첨부 엔티티](backend/src/main/java/dev/moon5/dumm2/board/Attachment.java) · [첨부파일 통합 테스트](backend/src/test/java/dev/moon5/dumm2/board/BoardFlowTest.java) |
 | 공용 라우팅과 품목별 관리계획서 | [초기 데이터](backend/src/main/java/dev/moon5/dumm2/mes/MesSeed.java) · [관리계획서 규칙](backend/src/main/java/dev/moon5/dumm2/mes/ControlPlan.java) |
 | 승인된 계획의 런시트 조회와 A4 인쇄 | [런시트 조합](backend/src/main/java/dev/moon5/dumm2/mes/MesService.java) → [MES 화면](frontend/src/mes/Mes.tsx) |
-| 작업지시 발행과 중복 완료 처리 | [작업지시 화면](frontend/src/mes/WorkOrders.tsx) → [트랜잭션](backend/src/main/java/dev/moon5/dumm2/mes/WorkOrders.java) → [PostgreSQL 통합 테스트](backend/src/test/java/dev/moon5/dumm2/mes/PostgresProductionTest.java) |
+| ERP 생산오더 접수와 중복 방지 | [모의 ERP 화면](frontend/src/erp/ErpOrders.tsx) → [ERP 송신기](integration/erp-sender/server.mjs) → [MES 수신 API](backend/src/main/java/dev/moon5/dumm2/mes/ErpOrderController.java) |
+| 작업지시 조회와 중복 완료 처리 | [작업지시 화면](frontend/src/mes/WorkOrders.tsx) → [트랜잭션](backend/src/main/java/dev/moon5/dumm2/mes/WorkOrders.java) → [PostgreSQL 통합 테스트](backend/src/test/java/dev/moon5/dumm2/mes/PostgresProductionTest.java) |
 | ERP 타임아웃, 재시도와 수동 재전송 | [Outbox 저장·회수](backend/src/main/java/dev/moon5/dumm2/mes/ErpOutbox.java) · [ERP 발송](backend/src/main/java/dev/moon5/dumm2/mes/ErpPublisher.java) |
 | 완료일·품목별 생산실적, 원본 작업지시와 A4/PDF 출력 | [실적표 화면](frontend/src/mes/DailyProductionReport.tsx) → [집계와 원본 조회](backend/src/main/java/dev/moon5/dumm2/mes/DailyProductionReports.java) → [경계값 테스트](backend/src/test/java/dev/moon5/dumm2/mes/DailyProductionReportTest.java) |
 | 라이트·다크와 강조색 설정 유지 | [테마 메뉴](frontend/src/ThemeMenu.tsx) · [CSS 변수](frontend/src/styles.css) |
@@ -136,7 +139,7 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 
 `DM-100`과 `DM-200`은 같은 `RT-FAN` 라우팅을 공유합니다. 각 품목의 관리계획서는 토크나 회전수처럼 품목마다 다른 기준을 보유합니다. 런시트는 승인된 관리계획서의 항목을 라우팅 순서대로 펼쳐서 만들며, 화면의 **인쇄** 버튼으로 A4에 출력할 수 있습니다.
 
-작업지시·실적 화면에서 승인된 계획을 골라 발행하고, 체결 토크를 등록하면 발행 당시 기준으로 판정합니다. 이 예제는 한 지시의 전체 수량을 대표 측정값 하나로 판정합니다. 실적과 ERP 발송 건은 함께 커밋되며, 완료 요청의 재시도와 ERP 발송의 재시도는 각각 같은 키를 사용합니다. [작업지시·실적](http://127.0.0.1:8080/mes/orders)
+ERP는 주문번호·품목·수량을 보내고, MES는 최신 승인 관리계획서의 검사 기준을 고정해 작업지시를 엽니다. 작업자는 지시 상세에서 토크를 입력합니다. 이 예제는 대표 측정값 하나로 지시 수량 전체를 판정합니다. 실적과 ERP 발송 건은 함께 커밋되며, 발송 데이터에 원래 ERP 주문번호를 실어 보냅니다. [모의 ERP](http://127.0.0.1:8080/erp/orders) · [작업지시·실적](http://127.0.0.1:8080/mes/orders)
 
 PostgreSQL 마이그레이션, ERP 실패·복구, Tempo 추적, 5만 건 조회 부하, CI와 이미지 롤백은 [실습 순서](docs/production-lab.md)를 따라 실행할 수 있습니다.
 

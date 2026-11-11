@@ -19,7 +19,7 @@ Dumm2는 `BrowserRouter`로 `/mes/orders/…` 같은 주소를 브라우저 기�
 
 1. **경로와 공통 화면.** `main.tsx`의 `Routes`에서 게시판과 MES의 경로를 확인한다. `Outlet` 위치에 현재 화면이 들어가고, `NavLink`가 활성 메뉴를 표시한다. 상세 경로의 ID는 `useParams`로 받는다. 예전 해시 주소로 진입하면 `HomeRoute`에서 브라우저 기록의 현재 주소를 새 주소로 바꾼다. [공통 레이아웃과 경로](../../frontend/src/main.tsx)
 2. **검색과 뒤로 가기.** 게시판의 `q`와 `page`, 실적표의 `date`와 `itemCode`가 폼 제출, 화면 링크, API 요청으로 이어지는 곳을 읽는다. 새 조건을 불러오는 동안 이전 조회 결과를 가리는 지점도 확인한다. [게시판](../../frontend/src/board/Board.tsx) · [생산실적표](../../frontend/src/mes/DailyProductionReport.tsx)
-3. **저장 후 이동.** 글 작성과 작업지시 발행이 성공하면 응답의 ID로 상세 화면을 연다. 실패했을 때는 폼에서 오류를 보여준다. [글 작성](../../frontend/src/board/Board.tsx) · [작업지시 발행](../../frontend/src/mes/WorkOrders.tsx)
+3. **응답의 ID로 상세 열기.** 글을 작성하면 상세로 이동한다. ERP 오더를 보내면 접수 결과에서 같은 ID의 MES 상세 링크를 연다. 실패했을 때는 폼에서 오류를 보여준다. [글 작성](../../frontend/src/board/Board.tsx) · [ERP 생산오더 전송](../../frontend/src/erp/ErpOrders.tsx)
 4. **파일 다운로드.** 첨부파일 링크를 누르면 브라우저가 Spring의 다운로드 주소로 직접 요청한다. [첨부파일 링크](../../frontend/src/board/Board.tsx)
 
 ## 직접 재현하기

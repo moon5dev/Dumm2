@@ -5,7 +5,7 @@
 ## 먼저 지킬 규칙
 
 - 브라우저는 `http://127.0.0.1:8080`에서 화면과 API에 접근한다. 같은 주소에서 로그인 쿠키와 CSRF 요청을 주고받는다.
-- Nginx는 React의 HTML과 JS·CSS 파일을 제공하고 `/api/` 요청의 경로와 검색 조건을 Spring에 전달한다.
+- Nginx는 React의 HTML과 JS·CSS 파일을 제공한다. `/api/erp/production-orders`는 ERP 송신기에, 나머지 `/api/` 요청은 Spring에 전달한다.
 - 여러 첨부파일을 한 번에 보낼 수 있게 프록시의 요청 크기 제한과 Spring의 멀티파트 제한을 맞춘다.
 - Spring 컨테이너를 다시 만들면 Nginx가 Docker DNS에서 `app`의 주소를 다시 확인한다.
 
@@ -16,6 +16,8 @@
 브라우저가 `/mes/orders/…`를 열면 Nginx가 해당 주소의 요청을 받는다. 화면 경로에 일치하는 파일이 없으면 `try_files`가 `index.html`을 제공한다. HTML과 JS를 받은 뒤 React Router가 주소를 읽고 상세 API를 호출한다. `/api/` 위치의 `proxy_pass`는 upstream 주소까지만 지정한다. Spring 컨트롤러가 사용하는 `/api/mes/…` 경로를 그대로 받게 하기 위해서다. [Nginx try_files](https://nginx.org/en/docs/http/ngx_http_core_module.html#try_files) · [Nginx proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass)
 
 첨부는 파일당 5MB, 최대 5개다. Nginx의 `client_max_body_size 26m`는 파일 내용과 폼 메타데이터를 합한 요청 전체에 적용되고, Spring이 각 파일과 요청 크기를 검사한다. 요청 한도가 맞지 않으면 Spring에 도달하기 전에 Nginx가 413을 반환할 수 있다. [Nginx 요청 크기 제한](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size)
+
+생산오더 경로의 `location = /api/erp/production-orders`는 해당 경로에 정확히 일치한다. 본문 한도는 4KB이고, 프록시는 `erp-sender`로 전달한다. 송신기가 같은 경로의 Spring 수신 API를 호출한다. [Nginx location](https://nginx.org/en/docs/http/ngx_http_core_module.html#location) · [ERP 주문 접수 수업](07-erp-order-intake.md)
 
 ## 코드 따라 읽기
 

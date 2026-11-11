@@ -859,7 +859,7 @@
         "name": "scope",
         "label": "HTTP 범위",
         "type": "custom",
-        "query": "앱 전체 : .*, 게시판 : /api/board(/.*)?, mini-MES : /api/mes(/.*)?",
+        "query": "앱 전체 : .*, 게시판 : /api/board(/.*)?, mini-MES : /api/(mes|erp)(/.*)?",
         "current": {
           "text": "앱 전체",
           "value": ".*"
@@ -877,7 +877,7 @@
           },
           {
             "text": "mini-MES",
-            "value": "/api/mes(/.*)?",
+            "value": "/api/(mes|erp)(/.*)?",
             "selected": false
           }
         ]

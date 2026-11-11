@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from 'react-router';
 import { errorMessage, useQuery, write } from './api';
 import { BoardDetail, BoardList, NewPost } from './board/Board';
+import { ErpOrders } from './erp/ErpOrders';
 import { DailyProductionReport } from './mes/DailyProductionReport';
 import { MesOverview, RunSheet } from './mes/Mes';
 import { WorkOrderDetail, WorkOrderList } from './mes/WorkOrders';
@@ -26,11 +27,12 @@ function App() {
         </Route>
         <Route path="mes">
           <Route index element={<MesOverview />} />
-          <Route path="orders" element={<WorkOrderList username={username} />} />
+          <Route path="orders" element={<WorkOrderList />} />
           <Route path="orders/:orderId" element={<WorkOrderDetailRoute username={username} />} />
           <Route path="reports/daily" element={<DailyProductionReport />} />
           <Route path=":planId" element={<RunSheetRoute />} />
         </Route>
+        <Route path="erp/orders" element={<ErpOrders username={username} />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
@@ -53,6 +55,7 @@ function AppLayout({ session, refresh }: { session?: Session; refresh: () => voi
           <nav aria-label="예제 메뉴">
             <NavLink to="/board">게시판</NavLink>
             <NavLink to="/mes">mini-MES</NavLink>
+            <NavLink to="/erp/orders">모의 ERP</NavLink>
           </nav>
           <div className="header-tools">
             <ThemeMenu />

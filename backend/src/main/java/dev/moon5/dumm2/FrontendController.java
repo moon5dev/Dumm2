@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 @ConditionalOnResource(resources = "classpath:/static/index.html")
 class FrontendController {
-    @GetMapping({"/board/**", "/mes/**"})
+    @GetMapping({"/board/**", "/mes/**", "/erp/**"})
     String index() {
         return "forward:/index.html";
     }

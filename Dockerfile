@@ -9,6 +9,12 @@ FROM nginx:1.30.6-alpine AS nginx
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=frontend /app/frontend/dist/ /usr/share/nginx/html/
 
+FROM node:24-alpine AS erp-sender
+WORKDIR /app
+COPY integration/erp-sender/server.mjs ./
+USER node
+CMD ["node", "server.mjs"]
+
 FROM eclipse-temurin:17-jdk AS backend
 WORKDIR /app/backend
 COPY backend/ ./

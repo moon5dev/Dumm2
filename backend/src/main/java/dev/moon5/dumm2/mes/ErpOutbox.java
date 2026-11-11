@@ -19,7 +19,7 @@ class ErpOutbox {
 
     private record Candidate(UUID id, UUID workOrderId, int attempts) {}
 
-    record Claim(UUID id, UUID token, int attempts, WorkOrders.Result result) {}
+    record Claim(UUID id, UUID token, int attempts, String erpOrderNumber, WorkOrders.Result result) {}
 
     private final JdbcClient db;
 
@@ -66,7 +66,9 @@ class ErpOutbox {
                 """).param("token", token).param("expires", now.plusSeconds(30)).param("id", candidate.id()).update();
         var result = db.sql("select * from production_result where work_order_id = :id")
                 .param("id", candidate.workOrderId()).query(WorkOrders.Result.class).single();
-        return Optional.of(new Claim(candidate.id(), token, candidate.attempts() + 1, result));
+        var erpOrderNumber = db.sql("select erp_order_number from work_order where id = :id")
+                .param("id", candidate.workOrderId()).query(String.class).optional().orElse(null);
+        return Optional.of(new Claim(candidate.id(), token, candidate.attempts() + 1, erpOrderNumber, result));
     }
 
     boolean sent(Claim claim) {

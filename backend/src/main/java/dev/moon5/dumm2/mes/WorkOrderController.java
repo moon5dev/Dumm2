@@ -14,7 +14,6 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -22,8 +21,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/mes")
 class WorkOrderController {
-    record Release(@Positive long controlPlanId, @Min(1) @Max(100000) int quantity) {}
-
     record Completion(@NotNull UUID requestId,
                       @NotNull @DecimalMin("0") @Digits(integer = 9, fraction = 3) BigDecimal torque) {}
 
@@ -56,12 +53,6 @@ class WorkOrderController {
     @GetMapping("/work-orders/{id}")
     WorkOrders.Detail detail(@PathVariable UUID id) {
         return orders.detail(id);
-    }
-
-    @PostMapping("/work-orders")
-    @ResponseStatus(HttpStatus.CREATED)
-    WorkOrders.Order release(@Valid @RequestBody Release command) {
-        return orders.release(command.controlPlanId(), command.quantity());
     }
 
     @PostMapping("/work-orders/{id}/completion")
