@@ -1,5 +1,6 @@
-import { StrictMode, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { StrictMode, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
+import { HashRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useParams } from 'react-router';
 import { errorMessage, useQuery, write } from './api';
 import { BoardDetail, BoardList, NewPost } from './board/Board';
 import { DailyProductionReport } from './mes/DailyProductionReport';
@@ -8,61 +9,81 @@ import { WorkOrderDetail, WorkOrderList } from './mes/WorkOrders';
 import { ThemeMenu } from './ThemeMenu';
 import './styles.css';
 
-function subscribeToHash(listener: () => void) {
-  window.addEventListener('hashchange', listener);
-  return () => window.removeEventListener('hashchange', listener);
-}
+type Session = { username: string | null; loginEnabled: boolean };
 
 function App() {
-  const location = useSyncExternalStore(subscribeToHash, () => window.location.hash.slice(1) || '/board');
-  const [path, query] = location.split('?');
-  const session = useQuery<{ username: string | null; loginEnabled: boolean }>('/api/session');
-  const username = session.data?.username;
-  const isMes = path.startsWith('/mes');
-  const postId = path.match(/^\/board\/(\d+)$/)?.[1];
-  const planId = path.match(/^\/mes\/(\d+)$/)?.[1];
-  const orderId = path.match(/^\/mes\/orders\/([0-9a-f-]{36})$/i)?.[1];
+  const { data: session, refresh } = useQuery<Session>('/api/session');
+  const username = session?.username;
 
-  let screen;
-  if (path === '/board') {
-    screen = <BoardList key={location} query={new URLSearchParams(query)} username={username} />;
-  } else if (path === '/board/new') {
-    screen = <NewPost username={username} />;
-  } else if (postId) {
-    screen = <BoardDetail key={postId} id={postId} username={username} />;
-  } else if (path === '/mes') {
-    screen = <MesOverview />;
-  } else if (path === '/mes/orders') {
-    screen = <WorkOrderList username={username} />;
-  } else if (path === '/mes/reports/daily') {
-    screen = <DailyProductionReport key={location} query={new URLSearchParams(query)} />;
-  } else if (orderId) {
-    screen = <WorkOrderDetail key={orderId} id={orderId} username={username} />;
-  } else if (planId) {
-    screen = <RunSheet key={planId} id={planId} />;
-  } else {
-    screen = <section className="panel"><h1>페이지를 찾을 수 없어요.</h1><a href="#/board">게시판으로 돌아가기</a></section>;
-  }
+  return (
+    <Routes>
+      <Route element={<AppLayout session={session} refresh={refresh} />}>
+        <Route index element={<Navigate to="/board" replace />} />
+        <Route path="board">
+          <Route index element={<BoardList username={username} />} />
+          <Route path="new" element={<NewPost username={username} />} />
+          <Route path=":postId" element={<BoardDetailRoute username={username} />} />
+        </Route>
+        <Route path="mes">
+          <Route index element={<MesOverview />} />
+          <Route path="orders" element={<WorkOrderList username={username} />} />
+          <Route path="orders/:orderId" element={<WorkOrderDetailRoute username={username} />} />
+          <Route path="reports/daily" element={<DailyProductionReport />} />
+          <Route path=":planId" element={<RunSheetRoute />} />
+        </Route>
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  );
+}
 
+function AppLayout({ session, refresh }: { session?: Session; refresh: () => void }) {
   return (
     <>
       <header className="site-header no-print">
         <div className="header-inner">
-          <a className="brand" href="#/board"><span className="brand-mark">D</span> Dumm2</a>
+          <Link className="brand" to="/board"><span className="brand-mark">D</span> Dumm2</Link>
           <nav aria-label="예제 메뉴">
-            <a href="#/board" aria-current={!isMes ? 'page' : undefined}>게시판</a>
-            <a href="#/mes" aria-current={isMes ? 'page' : undefined}>mini-MES</a>
+            <NavLink to="/board">게시판</NavLink>
+            <NavLink to="/mes">mini-MES</NavLink>
           </nav>
           <div className="header-tools">
             <ThemeMenu />
-            {session.data && (session.data.loginEnabled
-              ? <SessionMenu username={username} refresh={session.refresh} />
+            {session && (session.loginEnabled
+              ? <SessionMenu username={session.username} refresh={refresh} />
               : <span className="session-user">읽기 전용</span>)}
           </div>
         </div>
       </header>
-      <main className="shell">{screen}</main>
+      <main className="shell"><Outlet /></main>
     </>
+  );
+}
+
+function BoardDetailRoute({ username }: { username?: string | null }) {
+  const { postId } = useParams<'postId'>();
+  if (!postId || !/^\d+$/.test(postId)) return <NotFound />;
+  return <BoardDetail key={postId} id={postId} username={username} />;
+}
+
+function RunSheetRoute() {
+  const { planId } = useParams<'planId'>();
+  if (!planId || !/^\d+$/.test(planId)) return <NotFound />;
+  return <RunSheet key={planId} id={planId} />;
+}
+
+function WorkOrderDetailRoute({ username }: { username?: string | null }) {
+  const { orderId } = useParams<'orderId'>();
+  if (!orderId || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(orderId)) return <NotFound />;
+  return <WorkOrderDetail key={orderId} id={orderId} username={username} />;
+}
+
+function NotFound() {
+  return (
+    <section className="panel">
+      <h1>페이지를 찾을 수 없어요.</h1>
+      <Link to="/board">게시판으로 돌아가기</Link>
+    </section>
   );
 }
 
@@ -132,5 +153,5 @@ function SessionMenu({ username, refresh }: { username?: string | null; refresh:
 }
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><App /></StrictMode>,
+  <StrictMode><HashRouter><App /></HashRouter></StrictMode>,
 );

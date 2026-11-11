@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
+import { Link, useNavigate } from 'react-router';
 import { errorMessage, useQuery, write } from '../api';
 import { ServerMesGrid } from './MesGrid';
 
@@ -31,7 +32,7 @@ const timestamp = new Intl.DateTimeFormat('ko-KR', {
 const quantityFormat = new Intl.NumberFormat('ko-KR');
 
 export function WorkOrderLink({ id }: { id: string }) {
-  return <a href={`#/mes/orders/${id}`} aria-label={`작업지시 ${id}`}>{id.slice(0, 8)}</a>;
+  return <Link to={`/mes/orders/${id}`} aria-label={`작업지시 ${id}`}>{id.slice(0, 8)}</Link>;
 }
 
 const orderColumns: ColumnDef<Summary>[] = [
@@ -77,10 +78,10 @@ export function WorkOrderList({ username }: { username?: string | null }) {
   return (
     <div className="stack">
       <div>
-        <a className="back" href="#/mes">← mini-MES</a>
+        <Link className="back" to="/mes">← mini-MES</Link>
         <h1>작업지시·실적</h1>
         <p className="muted">발행 때 정한 검사 기준으로 실적을 등록하고 ERP 전송 상태를 확인합니다.</p>
-        <a href="#/mes/reports/daily">일일 생산실적표</a>
+        <Link to="/mes/reports/daily">일일 생산실적표</Link>
       </div>
       {username && <ReleaseForm />}
       <section className="panel stack">
@@ -108,6 +109,7 @@ export function WorkOrderList({ username }: { username?: string | null }) {
 }
 
 function ReleaseForm() {
+  const navigate = useNavigate();
   const { data, error: plansError } = useQuery<Plan[]>(PLAN_LIST);
   const plans = data?.filter(plan => plan.status === 'APPROVED') ?? [];
   const [busy, setBusy] = useState(false);
@@ -124,7 +126,7 @@ function ReleaseForm() {
         quantity: Number(form.get('quantity')),
       });
       const order: Order = await response.json();
-      window.location.hash = `/mes/orders/${order.id}`;
+      navigate(`/mes/orders/${order.id}`);
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -175,14 +177,14 @@ export function WorkOrderDetail({ id, username }: { id: string; username?: strin
 
   return (
     <>
-      <a className="back" href="#/mes/orders">← 작업지시</a>
+      <Link className="back" to="/mes/orders">← 작업지시</Link>
       {error && <p className="error" role="alert">{error}</p>}
       {!data && !error && <p role="status">작업지시를 불러오는 중입니다.</p>}
       {data && (
         <article className="panel stack">
           <p className="eyebrow">{data.order.itemCode} · {data.order.id.slice(0, 8)}</p>
           <h1>작업지시 {data.result ? '완료' : '발행'}</h1>
-          <p>수량 {data.order.quantity.toLocaleString()}개 · <a href={`#/mes/${data.order.controlPlanId}`}>관리계획서 Rev. {data.order.planRevision}</a></p>
+          <p>수량 {data.order.quantity.toLocaleString()}개 · <Link to={`/mes/${data.order.controlPlanId}`}>관리계획서 Rev. {data.order.planRevision}</Link></p>
           <p>발행 당시 체결 토크 기준 <strong>{data.order.torqueMin} ~ {data.order.torqueMax} N·m</strong></p>
           {data.result ? (
             <section className="stack">

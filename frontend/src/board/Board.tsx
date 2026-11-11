@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { errorMessage, useQuery, write } from '../api';
 
 const POSTS = '/api/board/posts';
@@ -23,33 +24,36 @@ function fileSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function BoardList({ query, username }: { query: URLSearchParams; username?: string | null }) {
+export function BoardList({ username }: { username?: string | null }) {
+  const [query, setQuery] = useSearchParams();
+  const queryKey = query.toString();
   const search = (query.get('q') ?? '').slice(0, 120);
   const page = Number(query.get('page') ?? 0);
   const index = Number.isInteger(page) && page >= 0 && page <= 100000 ? page : 0;
-  const { data, error } = useQuery<PostPage>(`${POSTS}?${listUrl(search, index)}`);
+  const { data, error, pending } = useQuery<PostPage>(`${POSTS}?${listUrl(search, index)}`);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = String(new FormData(event.currentTarget).get('q')).trim();
-    window.location.hash = `/board?${listUrl(value)}`;
+    const nextQuery = listUrl(value);
+    if (queryKey !== nextQuery) setQuery(nextQuery);
   }
 
   return (
     <>
       <div className="page-heading">
         <div><p className="eyebrow">WEB PATTERNS</p><h1>게시판</h1><p className="muted">검색, 페이지네이션, 세션 인증과 첨부파일을 살펴볼 수 있어요.</p></div>
-        {username && <a className="button" href="#/board/new">글 작성</a>}
+        {username && <Link className="button" to="/board/new">글 작성</Link>}
       </div>
       <section className="panel stack">
-        <form className="search" onSubmit={submit} role="search">
+        <form key={queryKey} className="search" onSubmit={submit} role="search">
           <input aria-label="게시글 제목 검색" name="q" placeholder="제목 검색" defaultValue={search} maxLength={120} />
           <button className="secondary">검색</button>
-          {search && <a href="#/board">초기화</a>}
+          {search && <Link to="/board">초기화</Link>}
         </form>
-        {error && <p className="error" role="alert">{error}</p>}
-        {!data && !error && <p role="status">게시글을 불러오는 중입니다.</p>}
-        {data && (
+        {pending && <p role="status">게시글을 불러오는 중입니다.</p>}
+        {!pending && error && <p className="error" role="alert">{error}</p>}
+        {!pending && data && (
           <>
             <p className="muted">게시글 {data.totalItems}건</p>
             {data.items.length ? (
@@ -58,7 +62,7 @@ export function BoardList({ query, username }: { query: URLSearchParams; usernam
                   <thead><tr><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">작성일</th></tr></thead>
                   <tbody>{data.items.map((post) => (
                     <tr key={post.id}>
-                      <td><a href={`#/board/${post.id}`}>{post.title}</a></td>
+                      <td><Link to={`/board/${post.id}`}>{post.title}</Link></td>
                       <td>{post.author}</td><td>{formatDate(post.createdAt)}</td>
                     </tr>
                   ))}</tbody>
@@ -67,9 +71,9 @@ export function BoardList({ query, username }: { query: URLSearchParams; usernam
             ) : <p className="empty">{search ? '검색 결과가 없습니다.' : '아직 작성된 글이 없습니다. 로그인 후 첫 글을 작성해 보세요.'}</p>}
             {data.totalPages > 1 && (
               <nav className="actions" aria-label="게시판 페이지">
-                {data.page > 0 && <a href={`#/board?${listUrl(search, data.page - 1)}`}>이전</a>}
+                {data.page > 0 && <Link to={`?${listUrl(search, data.page - 1)}`}>이전</Link>}
                 <span>{data.page + 1} / {data.totalPages}</span>
-                {data.page + 1 < data.totalPages && <a href={`#/board?${listUrl(search, data.page + 1)}`}>다음</a>}
+                {data.page + 1 < data.totalPages && <Link to={`?${listUrl(search, data.page + 1)}`}>다음</Link>}
               </nav>
             )}
           </>
@@ -82,7 +86,7 @@ export function BoardList({ query, username }: { query: URLSearchParams; usernam
 export function NewPost({ username }: { username?: string | null }) {
   return (
     <>
-      <a className="back" href="#/board">← 게시판</a>
+      <Link className="back" to="/board">← 게시판</Link>
       <h1>글 작성</h1>
       <section className="panel">
         {username ? <PostForm /> : <p>글을 작성하려면 로그인해 주세요.</p>}
@@ -92,6 +96,7 @@ export function NewPost({ username }: { username?: string | null }) {
 }
 
 function PostForm({ post, onSaved }: { post?: Post; onSaved?: () => void }) {
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -119,7 +124,7 @@ function PostForm({ post, onSaved }: { post?: Post; onSaved?: () => void }) {
       } else {
         const response = await write(POSTS, { method: 'POST', body: data });
         const created: { id: number } = await response.json();
-        window.location.hash = `/board/${created.id}`;
+        navigate(`/board/${created.id}`);
       }
     } catch (error) {
       setError(errorMessage(error));
@@ -145,6 +150,7 @@ function PostForm({ post, onSaved }: { post?: Post; onSaved?: () => void }) {
 }
 
 export function BoardDetail({ id, username }: { id: string; username?: string | null }) {
+  const navigate = useNavigate();
   const { data: post, error, refresh } = useQuery<Post>(`${POSTS}/${id}`);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -156,7 +162,7 @@ export function BoardDetail({ id, username }: { id: string; username?: string | 
     setDeleting(true);
     try {
       await write(`${POSTS}/${id}`, { method: 'DELETE' });
-      window.location.hash = '/board';
+      navigate('/board');
     } catch (error) {
       setDeleteError(errorMessage(error));
     } finally {
@@ -166,7 +172,7 @@ export function BoardDetail({ id, username }: { id: string; username?: string | 
 
   return (
     <>
-      <a className="back" href="#/board">← 게시판</a>
+      <Link className="back" to="/board">← 게시판</Link>
       {error && <p className="error" role="alert">{error}</p>}
       {!post && !error && <p role="status">게시글을 불러오는 중입니다.</p>}
       {post && (

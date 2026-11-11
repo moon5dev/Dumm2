@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
+import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '../api';
 import { ServerMesGrid } from './MesGrid';
 import { deliveryLabel, WorkOrderLink, type DeliveryStatus } from './WorkOrders';
@@ -42,42 +43,40 @@ function yieldLabel({ goodQuantity, badQuantity }: Totals) {
   return total ? percent.format(goodQuantity / total) : '—';
 }
 
-export function DailyProductionReport({ query }: { query: URLSearchParams }) {
-  const [filters] = useState(() => ({
-    date: query.get('date') || reportDate(),
-    itemCode: query.get('itemCode') ?? '',
-  }));
-  const [date, setDate] = useState(filters.date);
-  const [itemCode, setItemCode] = useState(filters.itemCode);
+export function DailyProductionReport() {
+  const [query, setQuery] = useSearchParams();
+  const queryKey = query.toString();
+  const [today] = useState(reportDate);
+  const filters = { date: query.get('date') || today, itemCode: query.get('itemCode') ?? '' };
   const [revision, setRevision] = useState(0);
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const date = String(form.get('date'));
+    const itemCode = String(form.get('itemCode')).trim();
     const params = new URLSearchParams({ date });
-    if (itemCode.trim()) params.set('itemCode', itemCode.trim());
-    const next = `#/mes/reports/daily?${params}`;
-    if (window.location.hash === next) {
+    if (itemCode) params.set('itemCode', itemCode);
+    if (queryKey === params.toString()) {
       setRevision(previous => previous + 1);
     } else {
-      window.location.hash = next;
+      setQuery(params);
     }
   }
 
   return (
     <div className="stack report-page">
-      <a className="back no-print" href="#/mes">← mini-MES</a>
-      <form className="panel report-filters no-print" onSubmit={search}>
+      <Link className="back no-print" to="/mes">← mini-MES</Link>
+      <form key={queryKey} className="panel report-filters no-print" onSubmit={search}>
         <label>완료일 (한국 시간)
-          <input type="date" required min="0001-01-01" max="9999-12-31" value={date}
-            onChange={event => setDate(event.target.value)} />
+          <input type="date" name="date" required min="0001-01-01" max="9999-12-31" defaultValue={filters.date} />
         </label>
         <label>품목 코드
-          <input value={itemCode} onChange={event => setItemCode(event.target.value)}
-            placeholder="전체 품목" maxLength={255} />
+          <input name="itemCode" defaultValue={filters.itemCode} placeholder="전체 품목" maxLength={255} />
         </label>
         <button type="submit">조회</button>
       </form>
-      <ReportResults key={revision} filters={filters} />
+      <ReportResults key={`${queryKey}:${revision}`} filters={filters} />
     </div>
   );
 }

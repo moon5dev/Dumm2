@@ -1,6 +1,6 @@
 # Dumm2
 
-게시판과 mini-MES를 한 앱에서 실행하는 웹 개발 예제입니다. React + TypeScript 화면과 Spring Boot 백엔드가 REST API로 연결됩니다. 단독 실행은 H2를 사용하고, Compose 실습은 PostgreSQL과 Flyway를 사용합니다.
+게시판과 mini-MES를 한 앱에서 실행하는 웹 개발 예제입니다. React + TypeScript 화면과 Spring Boot 백엔드가 REST API로 연결됩니다. React Router가 게시판과 MES 화면 사이의 이동을 관리합니다. 단독 실행은 H2를 사용하고, Compose 실습은 PostgreSQL과 Flyway를 사용합니다.
 
 처음에는 아래 화면 실습부터 따라가세요. 한 건을 완료하고 ERP를 잠시 멈춰보면, 생산실적 저장과 ERP 전송이 각각 무엇인지 확인할 수 있습니다. 실행 환경이 없을 때는 [온보딩](docs/onboarding.md)에서 코드와 테스트를 따라갑니다.
 
@@ -24,6 +24,7 @@
 | 데이터가 늘어난 뒤 조회가 느려졌다 | [p95부터 SQL 실행계획까지](docs/lessons/02-reading-a-slow-query.md) |
 | 야간에 끝낸 작업의 실적일이나 ERP 미전송 수치가 헷갈린다 | [일일 생산실적표와 자정 경계](docs/lessons/03-daily-production-report.md) |
 | 작업지시를 정렬했는데 현재 페이지 안에서만 순서가 바뀐다 | [MES 그리드와 서버 페이지 처리](docs/lessons/04-mes-grid.md) |
+| 상세를 보고 뒤로 갔을 때 조회 조건을 다시 입력해야 한다 | [React Router와 URL에 남기는 검색 조건](docs/lessons/05-react-router.md) |
 
 ## 실행
 
@@ -111,6 +112,7 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 |---|---|
 | 글 등록, 제목 검색, 페이지 이동, 수정·삭제 | [게시판 화면](frontend/src/board/Board.tsx) → [REST 컨트롤러](backend/src/main/java/dev/moon5/dumm2/board/PostController.java) → [서비스](backend/src/main/java/dev/moon5/dumm2/board/PostService.java) |
 | 세션 로그인과 CSRF | [React 요청 코드](frontend/src/api.ts) → [Spring Security 설정](backend/src/main/java/dev/moon5/dumm2/auth/SecurityConfig.java) |
+| 화면 경로, 상세 주소, URL 검색 조건 | [라우트와 공통 레이아웃](frontend/src/main.tsx) · [게시판 검색](frontend/src/board/Board.tsx) · [일일 실적표 조회](frontend/src/mes/DailyProductionReport.tsx) |
 | 첨부파일 저장과 다운로드 | [첨부 엔티티](backend/src/main/java/dev/moon5/dumm2/board/Attachment.java) · [첨부파일 통합 테스트](backend/src/test/java/dev/moon5/dumm2/board/BoardFlowTest.java) |
 | 공용 라우팅과 품목별 관리계획서 | [초기 데이터](backend/src/main/java/dev/moon5/dumm2/mes/MesSeed.java) · [관리계획서 규칙](backend/src/main/java/dev/moon5/dumm2/mes/ControlPlan.java) |
 | 승인된 계획의 런시트 조회와 A4 인쇄 | [런시트 조합](backend/src/main/java/dev/moon5/dumm2/mes/MesService.java) → [MES 화면](frontend/src/mes/Mes.tsx) |

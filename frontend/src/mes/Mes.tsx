@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable, type ColumnDef,
 } from '@tanstack/react-table';
+import { Link } from 'react-router';
 import { useQuery } from '../api';
 import { MesGrid } from './MesGrid';
 
@@ -33,7 +34,7 @@ const planColumns: ColumnDef<Plan>[] = [
       <span className={`badge ${plan.status.toLowerCase()}`}>{plan.status === 'APPROVED' ? '승인' : '초안'}</span>
     ) },
   { id: 'runSheet', header: '런시트', cell: ({ row: { original: plan } }) => (
-    plan.status === 'APPROVED' ? <a href={`#/mes/${plan.id}`}>런시트 보기</a> : <small>승인 대기</small>
+    plan.status === 'APPROVED' ? <Link to={`/mes/${plan.id}`}>런시트 보기</Link> : <small>승인 대기</small>
   ) },
 ];
 
@@ -67,8 +68,8 @@ export function MesOverview() {
       <div className="page-heading">
         <div><p className="eyebrow">MANUFACTURING PATTERNS</p><h1>mini-MES</h1><p className="muted">두 품목이 같은 라우팅을 쓰면서도 관리 기준을 다르게 가질 수 있어요.</p></div>
         <div className="actions no-print">
-          <a className="button secondary" href="#/mes/reports/daily">일일 생산실적표</a>
-          <a className="button" href="#/mes/orders">작업지시·실적</a>
+          <Link className="button secondary" to="/mes/reports/daily">일일 생산실적표</Link>
+          <Link className="button" to="/mes/orders">작업지시·실적</Link>
         </div>
       </div>
       <section className="panel stack">
@@ -86,7 +87,7 @@ export function RunSheet({ id }: { id: string }) {
 
   return (
     <>
-      <a className="back no-print" href="#/mes">← 관리계획서</a>
+      <Link className="back no-print" to="/mes">← 관리계획서</Link>
       {error && <p className="error" role="alert">{error}</p>}
       {!data && !error && <p role="status">런시트를 불러오는 중입니다.</p>}
       {data && (

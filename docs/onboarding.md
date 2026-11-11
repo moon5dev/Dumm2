@@ -33,6 +33,7 @@ Docker로 앱을 띄웠다면 먼저 작업지시 두 건을 발행하고 한 �
 | k6 · SQL 실행계획 | 이력 조회가 느려졌고 인덱스가 도움이 될지 판단해야 한다. | [실행계획 SQL](../performance/explain.sql)과 [k6 시나리오](../performance/production-history.js)를 읽고, 어떤 측정으로 개선을 확인할지 정한다. |
 | 시간대 · SQL 집계 · 화면 테마 | 야간 작업을 다음 날에 완료하고 나중에 ERP 재전송이 성공했다. | [생산실적표 수업](lessons/03-daily-production-report.md)에서 실적일과 미전송 건수를 예측하고, 자정 경계 테스트와 다크 모드의 A4 출력을 확인한다. |
 | TanStack Table · 서버 정렬과 페이지 | 뒤 페이지에 있는 작업이 수량 오름차순의 첫 행이어야 한다. | [MES 그리드 수업](lessons/04-mes-grid.md)에서 품목 필터, DB 정렬, 페이지 조회 순서를 따라간다. |
+| React Router · 경로와 검색 조건 | 필터를 걸고 상세를 본 뒤 뒤로 간다. | [화면 라우팅 수업](lessons/05-react-router.md)에서 URL로 검색을 복원하는 흐름과 직접 접속을 확인한다. |
 | Docker · GitHub Actions · 비밀번호 | 새 버전을 올리고 이전 이미지로 복귀해야 한다. | [CI](../.github/workflows/ci.yml)에서 검증 순서와 임시 DB 자격증명 생성 위치를 찾고, [롤백 실습](production-lab.md#5-ci와-이미지-롤백)에서 구버전이 읽어야 할 데이터 조건을 설명한다. |
 
 ## 테스트를 고르는 법
