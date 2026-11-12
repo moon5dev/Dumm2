@@ -5,7 +5,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -40,12 +39,19 @@ class DailyProductionReports {
 
     record Summary(LocalDate date, String zone, Totals totals, List<ItemTotals> items) {}
 
-    record OrderRow(UUID workOrderId, String itemCode, OffsetDateTime completedAt, int goodQuantity,
-                    int badQuantity, String erpStatus) {}
+    record OrderRow(
+            UUID workOrderId,
+            String itemCode,
+            OffsetDateTime completedAt,
+            int goodQuantity,
+            int badQuantity,
+            String erpStatus) {}
 
     enum OrderSort {
-        COMPLETED_AT("r.completed_at"), ITEM_CODE("r.item_code"),
-        GOOD_QUANTITY("r.good_quantity"), BAD_QUANTITY("r.bad_quantity");
+        COMPLETED_AT("r.completed_at"),
+        ITEM_CODE("r.item_code"),
+        GOOD_QUANTITY("r.good_quantity"),
+        BAD_QUANTITY("r.bad_quantity");
 
         private final String column;
 
@@ -65,7 +71,8 @@ class DailyProductionReports {
                 select r.item_code, sum(r.good_quantity) as good_quantity, sum(r.bad_quantity) as bad_quantity,
                        sum(case when %s then 1 else 0 end) as erp_pending_orders
                 """.formatted(ERP_PENDING), " group by r.item_code order by r.item_code", date, itemCode)
-                .query(ItemTotals.class).list();
+                .query(ItemTotals.class)
+                .list();
 
         long good = 0;
         long bad = 0;
@@ -78,8 +85,8 @@ class DailyProductionReports {
         return new Summary(date, REPORT_ZONE.getId(), new Totals(good, bad, pending), items);
     }
 
-    MesPage<OrderRow> orders(LocalDate date, String itemCode, ResultFilter result,
-                             OrderSort sort, SortDirection direction, int page) {
+    MesPage<OrderRow> orders(
+            LocalDate date, String itemCode, ResultFilter result, OrderSort sort, SortDirection direction, int page) {
         var query = query("""
                 select r.work_order_id, r.item_code, r.completed_at, r.good_quantity, r.bad_quantity,
                        e.status as erp_status
@@ -98,8 +105,10 @@ class DailyProductionReports {
         // Use consecutive local midnights, then compare instants in the database.
         var start = date.atStartOfDay(REPORT_ZONE).toOffsetDateTime();
         var end = date.plusDays(1).atStartOfDay(REPORT_ZONE).toOffsetDateTime();
-        var statement = db.sql(select + COMPLETED_ORDERS + (item.isEmpty() ? "" : " and r.item_code = :itemCode")
-                + suffix).param("start", start).param("end", end);
+        var statement = db.sql(
+                        select + COMPLETED_ORDERS + (item.isEmpty() ? "" : " and r.item_code = :itemCode") + suffix)
+                .param("start", start)
+                .param("end", end);
         return item.isEmpty() ? statement : statement.param("itemCode", item);
     }
 }

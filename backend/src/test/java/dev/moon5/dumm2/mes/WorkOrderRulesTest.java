@@ -1,14 +1,13 @@
 package dev.moon5.dumm2.mes;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 class WorkOrderRulesTest {
     private static final UUID ORDER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -16,8 +15,15 @@ class WorkOrderRulesTest {
     private static final OffsetDateTime COMPLETED_AT = OffsetDateTime.parse("2026-01-01T00:01:00.123456789Z");
 
     private final WorkOrders.Order order = new WorkOrders.Order(
-            ORDER_ID, 1, "DM-100", 1, 100, new BigDecimal("0.300"), new BigDecimal("0.450"),
-            OffsetDateTime.parse("2026-01-01T00:00:00Z"), null);
+            ORDER_ID,
+            1,
+            "DM-100",
+            1,
+            100,
+            new BigDecimal("0.300"),
+            new BigDecimal("0.450"),
+            OffsetDateTime.parse("2026-01-01T00:00:00Z"),
+            null);
 
     @ParameterizedTest
     @CsvSource({"0.299, 0, 100", "0.300, 100, 0", "0.320, 100, 0", "0.450, 100, 0", "0.451, 0, 100"})

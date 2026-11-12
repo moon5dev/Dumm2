@@ -14,8 +14,12 @@ const DEFAULT: Appearance = { mode: 'light', accent: 'blue' };
 function storedAppearance(): Appearance {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-    if (saved && (saved.mode === 'light' || saved.mode === 'dark') &&
-        typeof saved.accent === 'string' && Object.hasOwn(ACCENTS, saved.accent)) {
+    if (
+      saved &&
+      (saved.mode === 'light' || saved.mode === 'dark') &&
+      typeof saved.accent === 'string' &&
+      Object.hasOwn(ACCENTS, saved.accent)
+    ) {
       return { mode: saved.mode, accent: saved.accent };
     }
   } catch {
@@ -38,26 +42,46 @@ export function ThemeMenu() {
   }, [appearance]);
 
   return (
-    <details className="theme-menu" onKeyDown={event => {
-      if (event.key === 'Escape' && event.currentTarget.open) {
-        event.currentTarget.open = false;
-        event.currentTarget.querySelector('summary')?.focus();
-      }
-    }}>
+    <details
+      className="theme-menu"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && event.currentTarget.open) {
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector('summary')?.focus();
+        }
+      }}
+    >
       <summary className="button secondary">테마</summary>
       <div className="theme-panel panel stack">
         <strong>화면 테마</strong>
-        <label>화면 모드
-          <select value={appearance.mode} onChange={event =>
-            setAppearance({ ...appearance, mode: event.target.value === 'dark' ? 'dark' : 'light' })}>
+        <label>
+          화면 모드
+          <select
+            value={appearance.mode}
+            onChange={(event) =>
+              setAppearance({
+                ...appearance,
+                mode: event.target.value === 'dark' ? 'dark' : 'light',
+              })
+            }
+          >
             <option value="light">라이트</option>
             <option value="dark">다크</option>
           </select>
         </label>
-        <label>강조색
-          <select value={appearance.accent} onChange={event =>
-            setAppearance({ ...appearance, accent: event.target.value as Appearance['accent'] })}>
-            {Object.entries(ACCENTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        <label>
+          강조색
+          <select
+            value={appearance.accent}
+            onChange={(event) =>
+              setAppearance({ ...appearance, accent: event.target.value as Appearance['accent'] })
+            }
+          >
+            {Object.entries(ACCENTS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
       </div>

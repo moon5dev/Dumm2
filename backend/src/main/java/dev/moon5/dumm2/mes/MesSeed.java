@@ -1,14 +1,13 @@
 package dev.moon5.dumm2.mes;
 
+import static dev.moon5.dumm2.mes.ControlPoint.Characteristic.SPEED;
+import static dev.moon5.dumm2.mes.ControlPoint.Characteristic.TORQUE;
+
 import java.math.BigDecimal;
 import java.util.List;
-
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
-import static dev.moon5.dumm2.mes.ControlPoint.Characteristic.SPEED;
-import static dev.moon5.dumm2.mes.ControlPoint.Characteristic.TORQUE;
 
 @Component
 class MesSeed implements CommandLineRunner {

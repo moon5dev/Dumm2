@@ -13,10 +13,11 @@ function listUrl(query: string, page = 0) {
   return new URLSearchParams({ q: query, page: String(page) }).toString();
 }
 
-const formatDate = (date: string) => new Intl.DateTimeFormat('ko-KR', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-}).format(new Date(date));
+const formatDate = (date: string) =>
+  new Intl.DateTimeFormat('ko-KR', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(date));
 
 function fileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -42,38 +43,77 @@ export function BoardList({ username }: { username?: string | null }) {
   return (
     <>
       <div className="page-heading">
-        <div><p className="eyebrow">WEB PATTERNS</p><h1>게시판</h1><p className="muted">검색, 페이지네이션, 세션 인증과 첨부파일을 살펴볼 수 있어요.</p></div>
-        {username && <Link className="button" to="/board/new">글 작성</Link>}
+        <div>
+          <p className="eyebrow">WEB PATTERNS</p>
+          <h1>게시판</h1>
+          <p className="muted">검색, 페이지네이션, 세션 인증과 첨부파일을 살펴볼 수 있어요.</p>
+        </div>
+        {username && (
+          <Link className="button" to="/board/new">
+            글 작성
+          </Link>
+        )}
       </div>
       <section className="panel stack">
         <form key={queryKey} className="search" onSubmit={submit} role="search">
-          <input aria-label="게시글 제목 검색" name="q" placeholder="제목 검색" defaultValue={search} maxLength={120} />
+          <input
+            aria-label="게시글 제목 검색"
+            name="q"
+            placeholder="제목 검색"
+            defaultValue={search}
+            maxLength={120}
+          />
           <button className="secondary">검색</button>
           {search && <Link to="/board">초기화</Link>}
         </form>
         {pending && <p role="status">게시글을 불러오는 중입니다.</p>}
-        {!pending && error && <p className="error" role="alert">{error}</p>}
+        {!pending && error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
         {!pending && data && (
           <>
             <p className="muted">게시글 {data.totalItems}건</p>
             {data.items.length ? (
               <div className="table-scroll">
                 <table>
-                  <thead><tr><th scope="col">제목</th><th scope="col">작성자</th><th scope="col">작성일</th></tr></thead>
-                  <tbody>{data.items.map((post) => (
-                    <tr key={post.id}>
-                      <td><Link to={`/board/${post.id}`}>{post.title}</Link></td>
-                      <td>{post.author}</td><td>{formatDate(post.createdAt)}</td>
+                  <thead>
+                    <tr>
+                      <th scope="col">제목</th>
+                      <th scope="col">작성자</th>
+                      <th scope="col">작성일</th>
                     </tr>
-                  ))}</tbody>
+                  </thead>
+                  <tbody>
+                    {data.items.map((post) => (
+                      <tr key={post.id}>
+                        <td>
+                          <Link to={`/board/${post.id}`}>{post.title}</Link>
+                        </td>
+                        <td>{post.author}</td>
+                        <td>{formatDate(post.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
                 </table>
               </div>
-            ) : <p className="empty">{search ? '검색 결과가 없습니다.' : '아직 작성된 글이 없습니다. 로그인 후 첫 글을 작성해 보세요.'}</p>}
+            ) : (
+              <p className="empty">
+                {search
+                  ? '검색 결과가 없습니다.'
+                  : '아직 작성된 글이 없습니다. 로그인 후 첫 글을 작성해 보세요.'}
+              </p>
+            )}
             {data.totalPages > 1 && (
               <nav className="actions" aria-label="게시판 페이지">
                 {data.page > 0 && <Link to={`?${listUrl(search, data.page - 1)}`}>이전</Link>}
-                <span>{data.page + 1} / {data.totalPages}</span>
-                {data.page + 1 < data.totalPages && <Link to={`?${listUrl(search, data.page + 1)}`}>다음</Link>}
+                <span>
+                  {data.page + 1} / {data.totalPages}
+                </span>
+                {data.page + 1 < data.totalPages && (
+                  <Link to={`?${listUrl(search, data.page + 1)}`}>다음</Link>
+                )}
               </nav>
             )}
           </>
@@ -86,7 +126,9 @@ export function BoardList({ username }: { username?: string | null }) {
 export function NewPost({ username }: { username?: string | null }) {
   return (
     <>
-      <Link className="back" to="/board">← 게시판</Link>
+      <Link className="back" to="/board">
+        ← 게시판
+      </Link>
       <h1>글 작성</h1>
       <section className="panel">
         {username ? <PostForm /> : <p>글을 작성하려면 로그인해 주세요.</p>}
@@ -105,7 +147,9 @@ function PostForm({ post, onSaved }: { post?: Post; onSaved?: () => void }) {
     setError('');
     const data = new FormData(event.currentTarget);
     if (!post) {
-      const files = data.getAll('files').filter((file): file is File => file instanceof File && file.name !== '');
+      const files = data
+        .getAll('files')
+        .filter((file): file is File => file instanceof File && file.name !== '');
       if (files.length > 5 || files.some((file) => file.size > 5 * 1024 * 1024)) {
         setError('첨부파일은 최대 5개, 파일당 5MB까지 등록할 수 있습니다.');
         return;
@@ -135,16 +179,31 @@ function PostForm({ post, onSaved }: { post?: Post; onSaved?: () => void }) {
 
   return (
     <form className="stack" onSubmit={submit}>
-      <label>제목<input name="title" required maxLength={120} defaultValue={post?.title} /></label>
-      <label>본문<textarea name="body" required maxLength={10000} rows={8} defaultValue={post?.body} /></label>
+      <label>
+        제목
+        <input name="title" required maxLength={120} defaultValue={post?.title} />
+      </label>
+      <label>
+        본문
+        <textarea name="body" required maxLength={10000} rows={8} defaultValue={post?.body} />
+      </label>
       {!post && (
         <div>
-          <label>첨부파일<input name="files" type="file" multiple aria-describedby="file-limits" /></label>
+          <label>
+            첨부파일
+            <input name="files" type="file" multiple aria-describedby="file-limits" />
+          </label>
           <small id="file-limits">최대 5개, 파일당 5MB</small>
         </div>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="actions"><button disabled={busy}>{busy ? '저장 중…' : '저장'}</button></div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="actions">
+        <button disabled={busy}>{busy ? '저장 중…' : '저장'}</button>
+      </div>
     </form>
   );
 }
@@ -172,31 +231,64 @@ export function BoardDetail({ id, username }: { id: string; username?: string | 
 
   return (
     <>
-      <Link className="back" to="/board">← 게시판</Link>
-      {error && <p className="error" role="alert">{error}</p>}
+      <Link className="back" to="/board">
+        ← 게시판
+      </Link>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       {!post && !error && <p role="status">게시글을 불러오는 중입니다.</p>}
       {post && (
         <article className="panel stack">
           <h1>{post.title}</h1>
-          <p className="muted">{post.author} · {formatDate(post.createdAt)}</p>
+          <p className="muted">
+            {post.author} · {formatDate(post.createdAt)}
+          </p>
           {editing && username === post.author ? (
-            <PostForm post={post} onSaved={() => { setEditing(false); refresh(); }} />
-          ) : <p className="post-body">{post.body}</p>}
+            <PostForm
+              post={post}
+              onSaved={() => {
+                setEditing(false);
+                refresh();
+              }}
+            />
+          ) : (
+            <p className="post-body">{post.body}</p>
+          )}
           {post.attachments.length > 0 && (
             <section className="attachments" aria-label="첨부파일">
               <h2>첨부파일</h2>
-              <ul>{post.attachments.map((file) => (
-                <li key={file.id}><a href={`${POSTS}/${post.id}/attachments/${file.id}`} download>{file.name}</a> <small>{fileSize(file.byteSize)}</small></li>
-              ))}</ul>
+              <ul>
+                {post.attachments.map((file) => (
+                  <li key={file.id}>
+                    <a href={`${POSTS}/${post.id}/attachments/${file.id}`} download>
+                      {file.name}
+                    </a>{' '}
+                    <small>{fileSize(file.byteSize)}</small>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
           {username === post.author && (
             <div className="actions">
-              <button className="secondary" onClick={() => setEditing(!editing)}>{editing ? '수정 취소' : '수정'}</button>
-              {!editing && <button className="danger" onClick={remove} disabled={deleting}>삭제</button>}
+              <button className="secondary" onClick={() => setEditing(!editing)}>
+                {editing ? '수정 취소' : '수정'}
+              </button>
+              {!editing && (
+                <button className="danger" onClick={remove} disabled={deleting}>
+                  삭제
+                </button>
+              )}
             </div>
           )}
-          {deleteError && <p className="error" role="alert">{deleteError}</p>}
+          {deleteError && (
+            <p className="error" role="alert">
+              {deleteError}
+            </p>
+          )}
         </article>
       )}
     </>

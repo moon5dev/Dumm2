@@ -1,6 +1,16 @@
 import { StrictMode, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useParams } from 'react-router';
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  NavLink,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+} from 'react-router';
 import { errorMessage, useQuery, write } from './api';
 import { BoardDetail, BoardList, NewPost } from './board/Board';
 import { ErpOrders } from './erp/ErpOrders';
@@ -51,7 +61,9 @@ function AppLayout({ session, refresh }: { session?: Session; refresh: () => voi
     <>
       <header className="site-header no-print">
         <div className="header-inner">
-          <Link className="brand" to="/board"><span className="brand-mark">D</span> Dumm2</Link>
+          <Link className="brand" to="/board">
+            <span className="brand-mark">D</span> Dumm2
+          </Link>
           <nav aria-label="예제 메뉴">
             <NavLink to="/board">게시판</NavLink>
             <NavLink to="/mes">mini-MES</NavLink>
@@ -59,13 +71,18 @@ function AppLayout({ session, refresh }: { session?: Session; refresh: () => voi
           </nav>
           <div className="header-tools">
             <ThemeMenu />
-            {session && (session.loginEnabled
-              ? <SessionMenu username={session.username} refresh={refresh} />
-              : <span className="session-user">읽기 전용</span>)}
+            {session &&
+              (session.loginEnabled ? (
+                <SessionMenu username={session.username} refresh={refresh} />
+              ) : (
+                <span className="session-user">읽기 전용</span>
+              ))}
           </div>
         </div>
       </header>
-      <main className="shell"><Outlet /></main>
+      <main className="shell">
+        <Outlet />
+      </main>
     </>
   );
 }
@@ -84,7 +101,8 @@ function RunSheetRoute() {
 
 function WorkOrderDetailRoute({ username }: { username?: string | null }) {
   const { orderId } = useParams<'orderId'>();
-  if (!orderId || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(orderId)) return <NotFound />;
+  if (!orderId || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(orderId))
+    return <NotFound />;
   return <WorkOrderDetail key={orderId} id={orderId} username={username} />;
 }
 
@@ -142,26 +160,57 @@ function SessionMenu({ username, refresh }: { username?: string | null; refresh:
       {username ? (
         <>
           <span className="session-user">{username}</span>
-          <button className="secondary" onClick={logout} disabled={busy}>로그아웃</button>
+          <button className="secondary" onClick={logout} disabled={busy}>
+            로그아웃
+          </button>
         </>
       ) : (
-        <button className="secondary" onClick={() => { setOpen(!open); setError(''); }} aria-expanded={open}>로그인</button>
+        <button
+          className="secondary"
+          onClick={() => {
+            setOpen(!open);
+            setError('');
+          }}
+          aria-expanded={open}
+        >
+          로그인
+        </button>
       )}
       {open && !username && (
         <form className="login-form panel stack" onSubmit={submit}>
           <strong>데모 계정으로 로그인</strong>
-          <p className="muted">아이디 <code>demo</code>와 실행할 때 설정한 비밀번호를 사용하세요.</p>
-          <label>아이디<input name="username" autoComplete="username" required /></label>
-          <label>비밀번호<input name="password" type="password" autoComplete="current-password" required /></label>
+          <p className="muted">
+            아이디 <code>demo</code>와 실행할 때 설정한 비밀번호를 사용하세요.
+          </p>
+          <label>
+            아이디
+            <input name="username" autoComplete="username" required />
+          </label>
+          <label>
+            비밀번호
+            <input name="password" type="password" autoComplete="current-password" required />
+          </label>
           <button disabled={busy}>로그인</button>
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
         </form>
       )}
-      {error && !open && <p className="session-error error" role="alert">{error}</p>}
+      {error && !open && (
+        <p className="session-error error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>,
+  <StrictMode>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </StrictMode>,
 );

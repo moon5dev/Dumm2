@@ -4,7 +4,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,7 +33,8 @@ class ErpOutbox {
         this.publishing = publishing;
         if (!publishing) {
             // 실적은 계속 Outbox에 쌓이지만 이 인스턴스는 ERP로 보내지 않는다. 화면에서도 같은 사실을 알린다.
-            log.warn("ERP publisher is disabled (dumm2.erp.enabled=false); completed results stay PENDING in the outbox");
+            log.warn(
+                    "ERP publisher is disabled (dumm2.erp.enabled=false); completed results stay PENDING in the outbox");
         }
     }
 
@@ -47,19 +47,26 @@ class ErpOutbox {
         db.sql("""
                 insert into erp_outbox (id, work_order_id, status, available_at)
                 values (:id, :orderId, 'PENDING', :now)
-                """).param("id", UUID.randomUUID()).param("orderId", result.workOrderId())
-                .param("now", result.completedAt()).update();
+                """)
+                .param("id", UUID.randomUUID())
+                .param("orderId", result.workOrderId())
+                .param("now", result.completedAt())
+                .update();
     }
 
     Delivery delivery(UUID orderId) {
         return db.sql("select id, status, attempts, last_error from erp_outbox where work_order_id = :id")
-                .param("id", orderId).query(Delivery.class).optional().orElse(null);
+                .param("id", orderId)
+                .query(Delivery.class)
+                .optional()
+                .orElse(null);
     }
 
     @Transactional
     Optional<Claim> claim() {
         var now = now();
-        var candidate = db.sql("""
+        var candidate =
+                db.sql("""
                 select id, work_order_id, attempts
                 from erp_outbox
                 where status in ('PENDING', 'SENDING') and available_at <= :now
@@ -70,8 +77,10 @@ class ErpOutbox {
             return Optional.empty();
         }
         if (candidate.attempts() >= MAX_ATTEMPTS) {
-            db.sql("update erp_outbox set status = 'FAILED', lease_token = null, last_error = 'Lease expired' where id = :id")
-                    .param("id", candidate.id()).update();
+            db.sql(
+                            "update erp_outbox set status = 'FAILED', lease_token = null, last_error = 'Lease expired' where id = :id")
+                    .param("id", candidate.id())
+                    .update();
             return Optional.empty();
         }
 
@@ -79,11 +88,20 @@ class ErpOutbox {
         db.sql("""
                 update erp_outbox set status = 'SENDING', attempts = attempts + 1,
                     lease_token = :token, available_at = :expires where id = :id
-                """).param("token", token).param("expires", now.plusSeconds(30)).param("id", candidate.id()).update();
+                """)
+                .param("token", token)
+                .param("expires", now.plusSeconds(30))
+                .param("id", candidate.id())
+                .update();
         var result = db.sql("select * from production_result where work_order_id = :id")
-                .param("id", candidate.workOrderId()).query(WorkOrders.Result.class).single();
+                .param("id", candidate.workOrderId())
+                .query(WorkOrders.Result.class)
+                .single();
         var erpOrderNumber = db.sql("select erp_order_number from work_order where id = :id")
-                .param("id", candidate.workOrderId()).query(String.class).optional().orElse(null);
+                .param("id", candidate.workOrderId())
+                .query(String.class)
+                .optional()
+                .orElse(null);
         return Optional.of(new Claim(candidate.id(), token, candidate.attempts() + 1, erpOrderNumber, result));
     }
 
@@ -112,8 +130,14 @@ class ErpOutbox {
                 update erp_outbox set status = :status, last_error = :error,
                     available_at = :availableAt, lease_token = null
                 where id = :id and lease_token = :token
-                """).param("status", status).param("error", error).param("availableAt", availableAt)
-                .param("id", claim.id()).param("token", claim.token()).update() == 1;
+                """)
+                        .param("status", status)
+                        .param("error", error)
+                        .param("availableAt", availableAt)
+                        .param("id", claim.id())
+                        .param("token", claim.token())
+                        .update()
+                == 1;
     }
 
     private static OffsetDateTime now() {

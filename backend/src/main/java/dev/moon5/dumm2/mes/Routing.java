@@ -1,9 +1,8 @@
 package dev.moon5.dumm2.mes;
 
+import jakarta.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
-
-import jakarta.persistence.*;
 
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"code", "revision"}))

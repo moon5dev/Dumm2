@@ -1,10 +1,5 @@
 package dev.moon5.dumm2.mes;
 
-import java.math.BigDecimal;
-import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.UUID;
-
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.validation.Valid;
@@ -15,14 +10,20 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/mes")
 class WorkOrderController {
-    record Completion(@NotNull UUID requestId,
-                      @NotNull @DecimalMin("0") @Digits(integer = 9, fraction = 3) BigDecimal torque) {}
+    record Completion(
+            @NotNull UUID requestId,
+
+            @NotNull @DecimalMin("0") @Digits(integer = 9, fraction = 3) BigDecimal torque) {}
 
     private final WorkOrders orders;
     private final ErpOutbox outbox;

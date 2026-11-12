@@ -1,15 +1,17 @@
 package dev.moon5.dumm2.mes;
 
+import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-import jakarta.persistence.*;
-
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"item_code", "revision"}))
 class ControlPlan {
-    enum Status { DRAFT, APPROVED }
+    enum Status {
+        DRAFT,
+        APPROVED
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,8 +45,14 @@ class ControlPlan {
         this.routing = routing;
     }
 
-    void addPoint(RoutingStep step, ControlPoint.Characteristic characteristic, String name,
-                  BigDecimal lower, BigDecimal upper, String unit, String method) {
+    void addPoint(
+            RoutingStep step,
+            ControlPoint.Characteristic characteristic,
+            String name,
+            BigDecimal lower,
+            BigDecimal upper,
+            String unit,
+            String method) {
         if (status != Status.DRAFT) {
             throw new IllegalStateException("초안에만 관리 항목을 추가할 수 있습니다.");
         }
@@ -58,7 +66,9 @@ class ControlPlan {
     }
 
     List<ControlPoint> pointsOf(ControlPoint.Characteristic characteristic) {
-        return points.stream().filter(point -> point.characteristic == characteristic).toList();
+        return points.stream()
+                .filter(point -> point.characteristic == characteristic)
+                .toList();
     }
 
     void approve() {

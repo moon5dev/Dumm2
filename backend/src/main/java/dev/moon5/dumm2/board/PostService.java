@@ -3,7 +3,6 @@ package dev.moon5.dumm2.board;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
-
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -23,8 +22,13 @@ class PostService {
 
     record PostPage(List<Summary> items, int page, int totalPages, long totalItems) {}
 
-    record Detail(Long id, String title, String body, String author, Instant createdAt,
-                  List<PostRepository.AttachmentInfo> attachments) {}
+    record Detail(
+            Long id,
+            String title,
+            String body,
+            String author,
+            Instant createdAt,
+            List<PostRepository.AttachmentInfo> attachments) {}
 
     record Download(String name, byte[] content) {}
 
@@ -44,8 +48,7 @@ class PostService {
 
     Detail detail(long id) {
         Post post = findPost(id);
-        return new Detail(post.id, post.title, post.body, post.author, post.createdAt,
-                posts.findAttachmentInfo(id));
+        return new Detail(post.id, post.title, post.body, post.author, post.createdAt, posts.findAttachmentInfo(id));
     }
 
     @Transactional(rollbackFor = IOException.class)
@@ -71,14 +74,14 @@ class PostService {
     }
 
     Download download(long postId, long attachmentId) {
-        Attachment attachment = attachments.findByIdAndPostId(attachmentId, postId)
+        Attachment attachment = attachments
+                .findByIdAndPostId(attachmentId, postId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "첨부파일이 없습니다."));
         return new Download(attachment.name, attachment.content);
     }
 
     private Post findPost(long id) {
-        return posts.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글이 없습니다."));
+        return posts.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글이 없습니다."));
     }
 
     private Post findOwnedPost(long id, String author) {
@@ -94,7 +97,9 @@ class PostService {
             return "attachment";
         }
         String path = original.replace('\\', '/');
-        String name = path.substring(path.lastIndexOf('/') + 1).replaceAll("\\p{Cntrl}", "").strip();
+        String name = path.substring(path.lastIndexOf('/') + 1)
+                .replaceAll("\\p{Cntrl}", "")
+                .strip();
         if (name.isBlank() || name.equals(".") || name.equals("..")) {
             return "attachment";
         }

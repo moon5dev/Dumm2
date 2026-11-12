@@ -1,16 +1,15 @@
 package dev.moon5.dumm2.board;
 
-import java.io.IOException;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.security.Principal;
-import java.util.List;
-
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.Principal;
+import java.util.List;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -32,8 +31,9 @@ class PostController {
     }
 
     @GetMapping
-    PostService.PostPage list(@RequestParam(defaultValue = "") @Size(max = 120) String q,
-                              @RequestParam(defaultValue = "0") @Min(0) @Max(100000) int page) {
+    PostService.PostPage list(
+            @RequestParam(defaultValue = "") @Size(max = 120) String q,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(100000) int page) {
         return posts.list(q, page);
     }
 
@@ -43,9 +43,11 @@ class PostController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    ResponseEntity<Created> create(@Valid @ModelAttribute PostForm form,
-                                   @RequestParam(required = false) List<MultipartFile> files,
-                                   Principal principal) throws IOException {
+    ResponseEntity<Created> create(
+            @Valid @ModelAttribute PostForm form,
+            @RequestParam(required = false) List<MultipartFile> files,
+            Principal principal)
+            throws IOException {
         List<MultipartFile> uploads = files == null ? List.of() : files;
         long id = posts.create(form, uploads, principal.getName());
         metrics.uploaded(uploads.stream().mapToLong(MultipartFile::getSize).sum());
@@ -65,8 +67,8 @@ class PostController {
     }
 
     @GetMapping("/{id}/attachments/{attachmentId}")
-    ResponseEntity<byte[]> download(@PathVariable long id, @PathVariable long attachmentId,
-                                    HttpServletRequest request) {
+    ResponseEntity<byte[]> download(
+            @PathVariable long id, @PathVariable long attachmentId, HttpServletRequest request) {
         var file = posts.download(id, attachmentId);
         var disposition = ContentDisposition.attachment()
                 .filename(file.name(), StandardCharsets.UTF_8)

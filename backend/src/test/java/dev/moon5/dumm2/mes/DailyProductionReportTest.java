@@ -1,8 +1,11 @@
 package dev.moon5.dumm2.mes;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import java.time.OffsetDateTime;
 import java.util.UUID;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -10,10 +13,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
-
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -23,8 +22,11 @@ class DailyProductionReportTest {
     private static final String DAY = "2030-05-17";
     private static final OffsetDateTime START = OffsetDateTime.parse("2030-05-16T15:00:00Z");
 
-    @Autowired MockMvc mvc;
-    @Autowired JdbcClient db;
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcClient db;
 
     @Test
     void groupsBySeoulCompletionDayAndItemWithExclusiveEnd() throws Exception {
@@ -62,12 +64,18 @@ class DailyProductionReportTest {
         result("DM-100", START.plusHours(2), 4, 0, "SENDING");
         var sent = result("DM-100", START.plusHours(3), 5, 0, "SENT");
 
-        mvc.perform(get(REPORT + "/orders").param("date", DAY).param("itemCode", "DM-100").param("result", "BAD"))
+        mvc.perform(get(REPORT + "/orders")
+                        .param("date", DAY)
+                        .param("itemCode", "DM-100")
+                        .param("result", "BAD"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].workOrderId").value(failed.toString()))
                 .andExpect(jsonPath("$.items[0].erpStatus").value("FAILED"));
-        mvc.perform(get(REPORT + "/orders").param("date", DAY).param("itemCode", "DM-100").param("result", "GOOD"))
+        mvc.perform(get(REPORT + "/orders")
+                        .param("date", DAY)
+                        .param("itemCode", "DM-100")
+                        .param("result", "GOOD"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.items[0].workOrderId").value(sent.toString()));
@@ -77,12 +85,17 @@ class DailyProductionReportTest {
                 .andExpect(jsonPath("$.items[0].erpStatus").value("SENDING"))
                 .andExpect(jsonPath("$.items[1].workOrderId").value(pending.toString()));
 
-        db.sql("update erp_outbox set status = 'SENT' where work_order_id = :id").param("id", failed).update();
+        db.sql("update erp_outbox set status = 'SENT' where work_order_id = :id")
+                .param("id", failed)
+                .update();
         mvc.perform(get(REPORT).param("date", DAY).param("itemCode", "DM-100"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totals.erpPendingOrders").value(1))
                 .andExpect(jsonPath("$.totals.badQuantity").value(7));
-        mvc.perform(get(REPORT + "/orders").param("date", DAY).param("itemCode", "DM-100").param("result", "ERP_PENDING"))
+        mvc.perform(get(REPORT + "/orders")
+                        .param("date", DAY)
+                        .param("itemCode", "DM-100")
+                        .param("result", "ERP_PENDING"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].erpStatus").value("SENDING"));
@@ -119,14 +132,22 @@ class DailyProductionReportTest {
         }
         result("DM-100", START, 500, 0, "PENDING");
         result("DM-200", START, 0, 40, "PENDING");
-        mvc.perform(get(REPORT + "/orders").param("date", DAY).param("itemCode", "DM-100")
-                        .param("result", "BAD").param("sort", "BAD_QUANTITY").param("direction", "ASC"))
+        mvc.perform(get(REPORT + "/orders")
+                        .param("date", DAY)
+                        .param("itemCode", "DM-100")
+                        .param("result", "BAD")
+                        .param("sort", "BAD_QUANTITY")
+                        .param("direction", "ASC"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].workOrderId").value(lowest.toString()))
                 .andExpect(jsonPath("$.items[19].badQuantity").value(20))
                 .andExpect(jsonPath("$.hasMore").value(true));
-        mvc.perform(get(REPORT + "/orders").param("date", DAY).param("itemCode", "DM-100")
-                        .param("result", "BAD").param("sort", "BAD_QUANTITY").param("direction", "ASC")
+        mvc.perform(get(REPORT + "/orders")
+                        .param("date", DAY)
+                        .param("itemCode", "DM-100")
+                        .param("result", "BAD")
+                        .param("sort", "BAD_QUANTITY")
+                        .param("direction", "ASC")
                         .param("page", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
@@ -149,20 +170,34 @@ class DailyProductionReportTest {
                                         torque_min, torque_max, released_at)
                 select :id, id, item_code, revision, :quantity, 0.30, 0.34, :releasedAt
                 from control_plan where item_code = :item and revision = 1
-                """).param("id", order).param("quantity", good + bad).param("item", item)
-                .param("releasedAt", completedAt.minusDays(2)).update();
+                """)
+                .param("id", order)
+                .param("quantity", good + bad)
+                .param("item", item)
+                .param("releasedAt", completedAt.minusDays(2))
+                .update();
         db.sql("""
                 insert into production_result (work_order_id, request_id, item_code, torque, good_quantity,
                                                bad_quantity, completed_at)
                 values (:order, :request, :item, 0.32, :good, :bad, :completedAt)
-                """).param("order", order).param("request", UUID.randomUUID()).param("item", item)
-                .param("good", good).param("bad", bad).param("completedAt", completedAt).update();
+                """)
+                .param("order", order)
+                .param("request", UUID.randomUUID())
+                .param("item", item)
+                .param("good", good)
+                .param("bad", bad)
+                .param("completedAt", completedAt)
+                .update();
         if (erp != null) {
             db.sql("""
                     insert into erp_outbox (id, work_order_id, status, available_at)
                     values (:event, :order, :status, :availableAt)
-                    """).param("event", UUID.randomUUID()).param("order", order).param("status", erp)
-                    .param("availableAt", completedAt).update();
+                    """)
+                    .param("event", UUID.randomUUID())
+                    .param("order", order)
+                    .param("status", erp)
+                    .param("availableAt", completedAt)
+                    .update();
         }
         return order;
     }

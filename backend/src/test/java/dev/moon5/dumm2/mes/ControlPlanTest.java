@@ -1,12 +1,11 @@
 package dev.moon5.dumm2.mes;
 
-import java.math.BigDecimal;
-
-import org.junit.jupiter.api.Test;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+import java.math.BigDecimal;
+import org.junit.jupiter.api.Test;
 
 class ControlPlanTest {
     private static final BigDecimal MIN = new BigDecimal("0.300");

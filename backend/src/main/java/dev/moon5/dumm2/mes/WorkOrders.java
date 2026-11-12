@@ -7,7 +7,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -28,7 +27,9 @@ class WorkOrders {
             """;
 
     enum GridSort {
-        RELEASED_AT("w.released_at"), COMPLETED_AT("r.completed_at"), ITEM_CODE("w.item_code"),
+        RELEASED_AT("w.released_at"),
+        COMPLETED_AT("r.completed_at"),
+        ITEM_CODE("w.item_code"),
         QUANTITY("w.quantity");
 
         private final String column;
@@ -39,27 +40,60 @@ class WorkOrders {
     }
 
     enum ErpFilter {
-        ALL, PENDING, SENDING, SENT, FAILED, UNTRACKED
+        ALL,
+        PENDING,
+        SENDING,
+        SENT,
+        FAILED,
+        UNTRACKED
     }
 
-    record Order(UUID id, long controlPlanId, String itemCode, int planRevision, int quantity,
-                 BigDecimal torqueMin, BigDecimal torqueMax, OffsetDateTime releasedAt, String erpOrderNumber) {
+    record Order(
+            UUID id,
+            long controlPlanId,
+            String itemCode,
+            int planRevision,
+            int quantity,
+            BigDecimal torqueMin,
+            BigDecimal torqueMax,
+            OffsetDateTime releasedAt,
+            String erpOrderNumber) {
         Result recordResult(UUID requestId, BigDecimal torque, OffsetDateTime completedAt) {
             boolean passed = torque.compareTo(torqueMin) >= 0 && torque.compareTo(torqueMax) <= 0;
-            return new Result(id, requestId, itemCode, torque.setScale(3), passed ? quantity : 0,
-                    passed ? 0 : quantity, completedAt.truncatedTo(ChronoUnit.MICROS));
+            return new Result(
+                    id,
+                    requestId,
+                    itemCode,
+                    torque.setScale(3),
+                    passed ? quantity : 0,
+                    passed ? 0 : quantity,
+                    completedAt.truncatedTo(ChronoUnit.MICROS));
         }
     }
 
-    record Result(UUID workOrderId, UUID requestId, String itemCode, BigDecimal torque,
-                  int goodQuantity, int badQuantity, OffsetDateTime completedAt) {
+    record Result(
+            UUID workOrderId,
+            UUID requestId,
+            String itemCode,
+            BigDecimal torque,
+            int goodQuantity,
+            int badQuantity,
+            OffsetDateTime completedAt) {
         boolean isReplayOf(UUID id, BigDecimal measuredTorque) {
             return requestId.equals(id) && torque.compareTo(measuredTorque) == 0;
         }
     }
 
-    record GridRow(UUID id, String itemCode, int planRevision, int quantity, OffsetDateTime releasedAt,
-                   boolean completed, OffsetDateTime completedAt, String erpStatus, String erpOrderNumber) {}
+    record GridRow(
+            UUID id,
+            String itemCode,
+            int planRevision,
+            int quantity,
+            OffsetDateTime releasedAt,
+            boolean completed,
+            OffsetDateTime completedAt,
+            String erpStatus,
+            String erpOrderNumber) {}
 
     record Detail(Order order, Result result, ErpOutbox.Delivery erp, boolean erpPublishing) {}
 
@@ -70,8 +104,11 @@ class WorkOrders {
     private final ErpOutbox outbox;
     private final TransactionTemplate intakeTransaction;
 
-    WorkOrders(ControlPlanRepository plans, JdbcClient db, ErpOutbox outbox,
-               PlatformTransactionManager transactionManager) {
+    WorkOrders(
+            ControlPlanRepository plans,
+            JdbcClient db,
+            ErpOutbox outbox,
+            PlatformTransactionManager transactionManager) {
         this.plans = plans;
         this.db = db;
         this.outbox = outbox;
@@ -87,13 +124,17 @@ class WorkOrders {
                     .orElseGet(() -> new Receipt(insertErpOrder(number, item, quantity), true)));
         } catch (DuplicateKeyException duplicate) {
             // A concurrent insert won the unique key. Read it after rolling back this insert.
-            return findErpOrder(number).map(order -> replay(order, item, quantity)).orElseThrow(() -> duplicate);
+            return findErpOrder(number)
+                    .map(order -> replay(order, item, quantity))
+                    .orElseThrow(() -> duplicate);
         }
     }
 
     private Optional<Order> findErpOrder(String erpOrderNumber) {
         return db.sql("select * from work_order where erp_order_number = :number")
-                .param("number", erpOrderNumber).query(Order.class).optional();
+                .param("number", erpOrderNumber)
+                .query(Order.class)
+                .optional();
     }
 
     private Receipt replay(Order order, String itemCode, int quantity) {
@@ -105,17 +146,23 @@ class WorkOrders {
 
     private Order insertErpOrder(String erpOrderNumber, String itemCode, int quantity) {
         var plan = plans.findFirstByItemCodeAndStatusOrderByRevisionDesc(itemCode, ControlPlan.Status.APPROVED)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
-                        "해당 품목의 승인된 관리계획서를 찾을 수 없습니다."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "해당 품목의 승인된 관리계획서를 찾을 수 없습니다."));
         // 이름이 아닌 특성 코드로 찾는다. 이 예제는 토크 하나로 지시 수량 전체를 판정한다.
         var torque = plan.pointsOf(ControlPoint.Characteristic.TORQUE);
         if (torque.size() != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "토크(TORQUE) 기준이 하나인 관리계획서가 필요합니다.");
         }
 
-        var order = new Order(UUID.randomUUID(), plan.id, plan.itemCode, plan.revision, quantity,
-                torque.get(0).lowerLimit, torque.get(0).upperLimit,
-                OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS), erpOrderNumber);
+        var order = new Order(
+                UUID.randomUUID(),
+                plan.id,
+                plan.itemCode,
+                plan.revision,
+                quantity,
+                torque.get(0).lowerLimit,
+                torque.get(0).upperLimit,
+                OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS),
+                erpOrderNumber);
         db.sql("""
                 insert into work_order (id, control_plan_id, item_code, plan_revision, quantity,
                                         torque_min, torque_max, released_at, erp_order_number)
@@ -129,7 +176,10 @@ class WorkOrders {
     Result complete(UUID id, UUID requestId, BigDecimal torque) {
         // Serialize completion per order. The result's primary key also protects the invariant at the DB.
         var order = db.sql("select * from work_order where id = :id for update")
-                .param("id", id).query(Order.class).optional().orElseThrow(WorkOrders::missingOrder);
+                .param("id", id)
+                .query(Order.class)
+                .optional()
+                .orElseThrow(WorkOrders::missingOrder);
         var existing = result(id);
         if (existing != null) {
             if (existing.isReplayOf(requestId, torque)) {
@@ -157,7 +207,8 @@ class WorkOrders {
             default -> " and e.status = :erp";
         };
         var nulls = sort == GridSort.COMPLETED_AT ? " nulls last" : "";
-        var query = db.sql(ORDER_LIST + "where 1 = 1" + itemCondition + erpCondition + """
+        var query = db.sql(ORDER_LIST + "where 1 = 1" + itemCondition + erpCondition
+                + """
                  order by %s %s%s, w.id desc
                  limit :limit offset :offset
                 """.formatted(sort.column, direction, nulls));
@@ -173,7 +224,10 @@ class WorkOrders {
     @Transactional(readOnly = true)
     Detail detail(UUID id) {
         var order = db.sql("select * from work_order where id = :id")
-                .param("id", id).query(Order.class).optional().orElseThrow(WorkOrders::missingOrder);
+                .param("id", id)
+                .query(Order.class)
+                .optional()
+                .orElseThrow(WorkOrders::missingOrder);
         var result = result(id);
         return new Detail(order, result, result == null ? null : outbox.delivery(id), outbox.publishing());
     }
@@ -185,13 +239,20 @@ class WorkOrders {
                 where item_code = :itemCode and completed_at >= :since
                 order by completed_at desc, work_order_id desc
                 limit :limit
-                """).param("itemCode", itemCode).param("since", since).param("limit", limit)
-                .query(Result.class).list();
+                """)
+                .param("itemCode", itemCode)
+                .param("since", since)
+                .param("limit", limit)
+                .query(Result.class)
+                .list();
     }
 
     private Result result(UUID id) {
         return db.sql("select * from production_result where work_order_id = :id")
-                .param("id", id).query(Result.class).optional().orElse(null);
+                .param("id", id)
+                .query(Result.class)
+                .optional()
+                .orElse(null);
     }
 
     private static ResponseStatusException missingOrder() {

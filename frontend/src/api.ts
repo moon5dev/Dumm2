@@ -36,7 +36,12 @@ export async function write(path: string, options: RequestInit): Promise<Respons
 
 export function useQuery<T>(path: string) {
   const [revision, setRevision] = useState(0);
-  const [result, setResult] = useState<{ path: string; revision: number; data?: T; error?: string }>();
+  const [result, setResult] = useState<{
+    path: string;
+    revision: number;
+    data?: T;
+    error?: string;
+  }>();
   useEffect(() => {
     const controller = new AbortController();
     api<T>(path, { signal: controller.signal })

@@ -19,11 +19,15 @@ export default function () {
     tags: { name: 'GET /api/mes/production-results' },
   });
   check(response, {
-    '조회 성공': r => r.status === 200,
-    '시드 데이터 50건과 품목 확인': r => {
+    '조회 성공': (r) => r.status === 200,
+    '시드 데이터 50건과 품목 확인': (r) => {
       if (r.status !== 200) return false;
       const results = r.json();
-      return Array.isArray(results) && results.length === 50 && results.every(row => row.itemCode === itemCode);
+      return (
+        Array.isArray(results) &&
+        results.length === 50 &&
+        results.every((row) => row.itemCode === itemCode)
+      );
     },
   });
   sleep(0.15);

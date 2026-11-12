@@ -36,8 +36,10 @@ createServer(async (request, response) => {
     }
     response.writeHead(receipt.status).end(body);
   } catch {
-    response.writeHead(502, { 'Content-Type': 'application/problem+json' }).end(JSON.stringify({
-      detail: 'MES 접수 응답을 받지 못했습니다. 같은 주문번호로 다시 전송해 주세요.',
-    }));
+    response.writeHead(502, { 'Content-Type': 'application/problem+json' }).end(
+      JSON.stringify({
+        detail: 'MES 접수 응답을 받지 못했습니다. 같은 주문번호로 다시 전송해 주세요.',
+      }),
+    );
   }
 }).listen(8080, '0.0.0.0');

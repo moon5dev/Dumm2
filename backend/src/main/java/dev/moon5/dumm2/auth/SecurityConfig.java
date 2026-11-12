@@ -16,25 +16,28 @@ import org.springframework.security.web.SecurityFilterChain;
 class SecurityConfig {
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
-        return http
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/assets/**", "/api/session", "/api/csrf", "/error")
+        return http.authorizeHttpRequests(auth -> auth.requestMatchers(
+                                "/", "/index.html", "/assets/**", "/api/session", "/api/csrf", "/error")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/prometheus", "/livez", "/readyz")
+                        .requestMatchers(
+                                HttpMethod.GET, "/actuator/health", "/actuator/prometheus", "/livez", "/readyz")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/board/**", "/mes/**", "/erp/**").permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/board/**", "/mes/**", "/erp/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/board/**", "/api/mes/**").permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/api/board/**", "/api/mes/**").permitAll()
-                        .anyRequest().authenticated())
+                        .requestMatchers(HttpMethod.GET, "/board/**", "/mes/**", "/erp/**")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/board/**", "/mes/**", "/erp/**")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/board/**", "/api/mes/**")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/board/**", "/api/mes/**")
+                        .permitAll()
+                        .anyRequest()
+                        .authenticated())
                 .requestCache(cache -> cache.disable())
-                .formLogin(login -> login
-                        .loginProcessingUrl("/api/login")
+                .formLogin(login -> login.loginProcessingUrl("/api/login")
                         .successHandler((req, res, auth) -> res.setStatus(HttpServletResponse.SC_NO_CONTENT))
                         .failureHandler((req, res, ex) -> res.setStatus(HttpServletResponse.SC_UNAUTHORIZED))
                         .permitAll())
-                .logout(logout -> logout
-                        .logoutUrl("/api/logout")
+                .logout(logout -> logout.logoutUrl("/api/logout")
                         .logoutSuccessHandler((req, res, auth) -> res.setStatus(HttpServletResponse.SC_NO_CONTENT)))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(
                         (req, res, ex) -> res.sendError(HttpServletResponse.SC_UNAUTHORIZED)))
@@ -50,7 +53,10 @@ class SecurityConfig {
     InMemoryUserDetailsManager demoUser(@Value("${dumm2.demo-password}") String password, PasswordEncoder encoder) {
         var users = new InMemoryUserDetailsManager();
         if (!password.isBlank()) {
-            users.createUser(User.withUsername("demo").password(encoder.encode(password)).roles("USER").build());
+            users.createUser(User.withUsername("demo")
+                    .password(encoder.encode(password))
+                    .roles("USER")
+                    .build());
         }
         return users;
     }

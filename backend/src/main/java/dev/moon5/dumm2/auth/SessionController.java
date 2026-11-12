@@ -1,7 +1,6 @@
 package dev.moon5.dumm2.auth;
 
 import java.security.Principal;
-
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.provisioning.UserDetailsManager;
