@@ -1,0 +1,31 @@
+# GitOps 실습 환경(lab)에 맞춘 오버레이. release.sh가 이 위에 이미지 태그를 얹어 렌더링하고,
+# 렌더링 결과를 설정 저장소에 커밋한다. Argo CD는 그 커밋만 보고 클러스터를 맞춘다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../k8s
+images:
+  # kind 노드는 localhost:5001을 dumm2-registry 컨테이너로 보낸다(up.sh의 hosts.toml).
+  - name: dumm2-app
+    newName: localhost:5001/dumm2-app
+  - name: dumm2-nginx
+    newName: localhost:5001/dumm2-nginx
+  - name: dumm2-erp-sender
+    newName: localhost:5001/dumm2-erp-sender
+patches:
+  # kind load 대신 레지스트리에서 받는다. 태그를 다시 쓰지 않으므로 노드에 있으면 그대로 쓴다.
+  - target:
+      kind: Deployment
+      name: ^(app|nginx|erp-sender)$
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent
+  # 네임스페이스와 비밀값은 up.sh가 Argo CD 밖에서 만든다.
+  # Application을 지워도 DB 볼륨과 비밀번호가 같이 지워지지 않게 하려는 것이다.
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: dumm2

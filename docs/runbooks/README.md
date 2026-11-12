@@ -7,6 +7,7 @@
 | [MES 메트릭 수집 중단](dumm2-scrape-down.md) | `Dumm2ScrapeDown` 경보 | critical |
 | [MES 5xx 증가](dumm2-high-5xx.md) | `Dumm2HighServerErrorRate` 경보, 화면의 "요청에 실패했습니다" 문의 | warning |
 | [ERP 실적 전송 실패](erp-delivery-failed.md) | 작업지시 상세의 **ERP 실패**, 일일 실적표의 ERP 미전송 증가, ERP팀 문의. 경보는 아직 없다 | 문의 기반 |
+| [GitOps 배포가 Synced·Healthy가 되지 않음](gitops-deploy-stuck.md) | `release.sh`가 시간 초과로 끝남, Argo CD의 `Progressing`·`Degraded`·`OutOfSync`. 경보는 아직 없다 | 배포한 사람이 확인 |
 
 ## 공통 준비
 

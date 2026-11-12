@@ -1,0 +1,33 @@
+# kind 실습 클러스터에 설치하는 Argo CD. 공식 설치 매니페스트를 버전으로 고정하고 실습에 맞게 조금만 바꾼다.
+# 설치: kubectl apply --server-side --force-conflicts -k deploy/gitops/argocd (CRD가 커서 서버 측 적용이 필요하다)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.7/manifests/install.yaml
+patches:
+  # 화면을 port-forward로만 열므로 TLS를 끈다. 실제 회사라면 Ingress에서 TLS와 SSO를 붙인다.
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cmd-params-cm
+      data:
+        server.insecure: "true"
+  # 설정 저장소를 30초마다 확인한다(기본 3분). 실제 회사라면 Git 서버의 웹훅으로 바로 알린다.
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cm
+      data:
+        timeout.reconciliation: 30s
+  # SSO(dex), 알림, ApplicationSet은 실습에서 쓰지 않으므로 띄우지 않는다.
+  - target:
+      kind: Deployment
+      name: ^argocd-(dex-server|notifications-controller|applicationset-controller)$
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 0

@@ -7,6 +7,7 @@ on:
       - '.dockerignore'
       - 'Dockerfile'
       - 'deploy/k8s/**'
+      - 'deploy/gitops/**'
       - 'backend/**'
       - 'frontend/**'
       - 'integration/**'
@@ -30,7 +31,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Install kind and kubectl
+      - &install_kind
+        name: Install kind and kubectl
         run: |
           printf 'DUMM2_KIND_STATE_DIR=%s/dumm2-kind\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/dumm2-bin"
@@ -63,3 +65,33 @@ jobs:
           if command -v kind >/dev/null && [[ -f "$DUMM2_KIND_STATE_DIR/kubeconfig" ]]; then
             kind delete cluster --name "$DUMM2_KIND_CLUSTER" --kubeconfig "$DUMM2_KIND_STATE_DIR/kubeconfig"
           fi
+
+  gitops:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DUMM2_CD_CLUSTER: dumm2-cd-ci
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - *install_kind
+      - name: Keep the GitOps lab state in the runner temp directory
+        run: printf 'DUMM2_CD_STATE_DIR=%s/dumm2-cd\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Deploy Dumm2 through the registry, the config repo and Argo CD
+        run: bash deploy/gitops/up.sh
+      - name: Verify drift repair, a bad release and git revert
+        run: bash deploy/gitops/smoke.sh
+      - name: Show Argo CD and workload status on failure
+        if: failure()
+        run: |
+          kubeconfig="$DUMM2_CD_STATE_DIR/kubeconfig"
+          if [[ -f "$kubeconfig" ]]; then
+            kubectl --kubeconfig "$kubeconfig" -n argocd get application dumm2 -o yaml || true
+            kubectl --kubeconfig "$kubeconfig" -n dumm2 get pods,events || true
+            kubectl --kubeconfig "$kubeconfig" -n argocd logs statefulset/argocd-application-controller --tail=60 || true
+            kubectl --kubeconfig "$kubeconfig" -n argocd logs deployment/argocd-repo-server --tail=60 || true
+          fi
+      - name: Delete the GitOps lab
+        if: always()
+        run: bash deploy/gitops/down.sh

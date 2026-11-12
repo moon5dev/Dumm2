@@ -92,6 +92,8 @@ k rollout status deployment/app --timeout=120s
 
 `bash deploy/k8s/up.sh`를 다시 실행하면 새 태그로 정상 배포도 해볼 수 있다. Nginx Pod가 교체되면 포트 포워딩을 다시 열고, Spring Pod가 교체되면 데모 로그인을 다시 한다. 세션은 앱 Pod 메모리에 있으므로 실습은 앱 복제본 한 개를 기준으로 한다. 롤백은 Deployment의 Pod 설정에 적용된다. Flyway가 적용한 DB 변경을 되돌리려면 스키마 호환과 데이터 복구를 별도로 준비해야 한다. [Kubernetes 롤백](https://kubernetes.io/docs/tasks/run-application/update-deployment-rolling/)
 
+`kubectl rollout undo`는 Deployment 하나만 되돌리고 기록을 클러스터 안에만 남긴다. 여러 사람이 배포하는 환경에서 되돌리기를 Git 커밋으로 남기는 방법은 [GitOps 수업](10-gitops-delivery.md)에서 이어서 다룬다. GitOps 환경에서는 이 명령으로 되돌려도 Argo CD가 곧 Git의 상태로 다시 바꾼다.
+
 ### 4. 실적 DB를 백업하고 별도 DB로 복원하기
 
 같은 PVC에 재연결하는 2번과 달리, 아래 실습은 백업 파일에서 실적을 다시 읽을 수 있는지 확인한다. 백업 파일은 Git에서 제외되는 로컬 실습 폴더에 저장한다. 복원 DB 이름은 매번 새로 만든다.

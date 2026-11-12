@@ -71,10 +71,11 @@ ERP 실적 수신기는 첫 요청에 한 번 503을 반환한 뒤 정상 응답
 
 선배 당번이 하던 일을 실습 환경에서 그대로 해 본다.
 
-1. **장애 기록을 읽는다.** [INC-2026-001](incidents/2026-10-14-erp-delivery-backlog.md)과 [INC-2026-002](incidents/2026-11-11-control-point-name-coupling.md)를 읽고, 각 기록의 "기여 요인"이 지금 코드 어디에 남아 있는지 찾는다.
+1. **장애 기록을 읽는다.** [INC-2026-001](incidents/2026-10-14-erp-delivery-backlog.md), [INC-2026-002](incidents/2026-11-11-control-point-name-coupling.md), [INC-2026-003](incidents/2026-11-12-flyway-vendor-crashloop.md)을 읽고, 각 기록의 "기여 요인"이 지금 코드 어디에 남아 있는지 또는 어떻게 막혔는지 찾는다.
 2. **게임데이 1 · 앱 중단.** `docker compose stop app`으로 앱을 멈추고 `Dumm2ScrapeDown`이 울리면 [런북](runbooks/dumm2-scrape-down.md)대로 복구한다. 경보가 울리기까지와 풀리기까지 걸린 시간을 잰다.
 3. **게임데이 2 · ERP 수신 장애.** `docker compose stop wiremock` 뒤 실적을 두 건 등록하고, [ERP 전송 실패 런북](runbooks/erp-delivery-failed.md)대로 찾아서 재전송한다. 경보 없이 무엇으로 알아챘는지 적는다.
 4. **게임데이 3 · Kubernetes.** [Kubernetes 수업](lessons/08-kubernetes-delivery.md)에서 DB 중단, 잘못된 이미지 롤백, 백업 복원을 차례로 한다. 롤백으로 되돌아가지 않는 것(Flyway가 적용한 스키마)을 말로 설명한다.
+5. **게임데이 4 · GitOps 배포.** 3의 클러스터를 지운 뒤 [GitOps 수업](lessons/10-gitops-delivery.md)대로 환경을 만들고, drift와 잘못된 태그를 만든 다음 [배포 런북](runbooks/gitops-deploy-stuck.md)대로 `git revert`로 복구한다. 게임데이 3의 `kubectl rollout undo`와 무엇이 다른지, 왜 GitOps에서는 `kubectl`로 되돌리면 안 되는지 말로 설명한다.
 
 ## 다섯째 주: 문의 티켓을 받는다
 
@@ -98,9 +99,9 @@ ERP 실적 수신기는 첫 요청에 한 번 503을 반환한 뒤 정상 응답
 
 아래를 혼자 해 보고, 막힌 곳이 있으면 런북이나 수업 문서의 빈칸으로 남긴다.
 
-- [ ] [런북](runbooks/README.md) 세 개를 실습 환경에서 처음부터 끝까지 따라간다.
+- [ ] [런북](runbooks/README.md) 네 개를 실습 환경에서 처음부터 끝까지 따라간다.
 - [ ] [경보 규칙](../observability/prometheus/alerts.yml)의 두 식을 읽고, 각 경보가 **놓치는** 장애를 하나씩 든다.
-- [ ] Compose 이미지 롤백과 Kubernetes 롤백을 한 번씩 한다. [롤백 실습](production-lab.md#5-ci와-이미지-롤백)
+- [ ] Compose 이미지 롤백, Kubernetes 롤백, GitOps의 `git revert`를 한 번씩 한다. 세 방법에서 "지금 무엇이 돌고 있나"를 각각 어디서 확인하는지 말한다. [롤백 실습](production-lab.md#5-ci와-이미지-롤백) · [GitOps 수업](lessons/10-gitops-delivery.md#3-잘못된-태그를-배포하고-git-revert로-되돌리기)
 - [ ] 백업을 별도 DB에 복원하고, 복원본에서 특정 작업지시의 실적을 찾는다. [백업 복원](lessons/08-kubernetes-delivery.md#4-실적-db를-백업하고-별도-db로-복원하기)
 - [ ] [알려진 제약](system.md#알려진-제약)에서 하나를 골라, 해결하면 무엇이 좋아지고 무엇이 비싸지는지 설명한다.
 

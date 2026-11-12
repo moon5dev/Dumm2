@@ -31,8 +31,11 @@
 | erp-sender | ERP 쪽 송신기. 생산오더를 MES 수신 API로 전달 | ERP팀(모의) | 없음 | 생산오더 전송이 502. MES의 기존 지시는 계속 처리 가능 | [송신기](../integration/erp-sender/server.mjs) |
 | ERP 실적 수신기 | MES가 보낸 실적을 받는 ERP 쪽 API | ERP팀(모의, WireMock) | 없음 | 실적은 MES에 남고 ERP 발송만 실패 | [스텁](../integration/wiremock/mappings/) |
 | Prometheus · Grafana · Tempo | 메트릭·경보·대시보드·트레이스 | 제조 플랫폼팀 | 메트릭 (Compose 7일, Kubernetes 384MB까지) | 관측만 끊김. 업무는 계속 | [경보](../observability/prometheus/alerts.yml) · [대시보드](../observability/grafana/dashboards/dumm2.json) |
+| 레지스트리 (GitOps 실습) | 커밋 SHA 태그로 앱·Nginx·erp-sender 이미지 보관 | 제조 플랫폼팀 | 이미지 (Docker 볼륨) | 새 배포의 이미지를 못 받음. 이미 뜬 Pod는 계속 | [up.sh](../deploy/gitops/up.sh) · [수업](lessons/10-gitops-delivery.md) |
+| 설정 저장소 (GitOps 실습) | 환경별 원하는 상태(렌더링한 매니페스트)와 배포 이력 | 제조 플랫폼팀 | Git 저장소 (Docker 볼륨) | Argo CD가 `Unknown`. 배포만 멈춤 | [Git 서버](../deploy/gitops/git-server/) · [런북](runbooks/gitops-deploy-stuck.md) |
+| Argo CD (GitOps 실습) | 설정 저장소를 읽어 클러스터를 맞춤. drift 복구 | 제조 플랫폼팀 | 없음 (상태는 Git과 클러스터에 있음) | 새 배포와 drift 복구만 멈춤. MES는 계속 | [Application](../deploy/gitops/argocd/application.yaml) · [설치](../deploy/gitops/argocd/kustomization.yaml) |
 
-로컬 실행 방법은 세 가지다. Compose는 위 구성요소를 모두 띄운다. Kubernetes(kind)는 같은 이미지를 Pod로 띄운다. 단독 실행은 MES와 H2만 띄운다. [README의 실행](../README.md#실행) · [Kubernetes 수업](lessons/08-kubernetes-delivery.md)
+로컬 실행 방법은 네 가지다. Compose는 위 구성요소를 모두 띄운다(GitOps 실습의 세 구성요소 제외). Kubernetes(kind)는 같은 이미지를 Pod로 띄운다. GitOps 실습은 kind 위에 레지스트리·설정 저장소·Argo CD를 더해 배포를 Git 커밋으로 한다. 단독 실행은 MES와 H2만 띄운다. [README의 실행](../README.md#실행) · [Kubernetes 수업](lessons/08-kubernetes-delivery.md) · [GitOps 수업](lessons/10-gitops-delivery.md)
 
 ## API
 
@@ -60,6 +63,7 @@
 | ERP 발송 | 1초 간격으로 한 건씩. 연결·응답 제한 각 2초. 최대 3회(1초, 2초 뒤 재시도) 후 `FAILED` | [발송기](../backend/src/main/java/dev/moon5/dumm2/mes/ErpPublisher.java) · [Outbox](../backend/src/main/java/dev/moon5/dumm2/mes/ErpOutbox.java) · [런북](runbooks/erp-delivery-failed.md) |
 | 실적 이력 조회 | p95 300ms 미만, 실패율 1% 미만 (로컬 k6 기준) | [k6 시나리오](../performance/production-history.js) |
 | 첨부파일 | 글당 5개, 파일당 5MB | [게시판 서비스](../backend/src/main/java/dev/moon5/dumm2/board/PostService.java) |
+| 배포 (GitOps 실습) | 설정 저장소 커밋을 30초 안에 읽음. 새 Pod를 하나 더 띄운 뒤 기존 Pod를 내림(`maxSurge: 1`, `maxUnavailable: 0`). 4분 안에 준비되지 않으면 `Degraded` | [Application](../deploy/gitops/argocd/application.yaml) · [앱 매니페스트](../deploy/k8s/app.yaml) · [런북](runbooks/gitops-deploy-stuck.md) |
 
 ## 알려진 제약
 
@@ -75,3 +79,4 @@
 | 앱 복제본이 한 대다 | 로그인 세션이 앱 메모리에 있어 Pod가 바뀌면 다시 로그인한다 | 세션 저장소를 두기 전까지 수평 확장을 미뤘다 |
 | 첨부파일을 DB에 저장한다 | DB 백업 크기가 첨부에 따라 커진다 | 글당 25MB 상한으로 관리한다 |
 | 프론트 자동 테스트와 린트가 없다 | 화면 회귀는 수동으로 확인한다 | 백엔드 통합 테스트를 먼저 갖췄다 |
+| 배포 이미지를 CI가 아니라 `release.sh`가 노트북에서 만들고, 배포 상태에 경보가 없다 | 배포가 `Degraded`여도 배포한 사람이 보지 않으면 모른다. 기존 Pod가 응답하므로 업무 영향은 없다 | 실습 클러스터가 노트북 안에 있다. [로드맵 R-08](roadmap.md#운영-개선) |

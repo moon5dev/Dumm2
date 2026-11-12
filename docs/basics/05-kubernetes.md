@@ -190,7 +190,7 @@ k logs deployment/app --tail=20       # 앱 로그
 k rollout history deployment/app      # 배포 이력
 ```
 
-다음은 [Kubernetes 수업](../lessons/08-kubernetes-delivery.md)에서 DB 중단, 잘못된 이미지 롤백, 백업 복원을 이어서 한다. 연습을 마치면 아래 명령으로 클러스터를 지운다. 클러스터 안의 데이터도 함께 사라진다.
+다음은 [Kubernetes 수업](../lessons/08-kubernetes-delivery.md)에서 DB 중단, 잘못된 이미지 롤백, 백업 복원을 이어서 한다. 배포를 Git 커밋으로 하는 방식(GitOps)은 그다음 [GitOps 수업](../lessons/10-gitops-delivery.md)에서 다룬다. 연습을 마치면 아래 명령으로 클러스터를 지운다. 클러스터 안의 데이터도 함께 사라진다.
 
 ```bash
 kind delete cluster --name dumm2-lab --kubeconfig .env.kind/kubeconfig

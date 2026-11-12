@@ -1,0 +1,27 @@
+# Argo CD에게 "설정 저장소 main 브랜치의 lab 폴더가 dumm2 네임스페이스의 원하는 상태"라고 알려 준다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dumm2
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: http://dumm2-git/dumm2-deploy.git
+    targetRevision: main
+    path: lab
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dumm2
+  syncPolicy:
+    automated:
+      # Git에서 사라진 리소스는 클러스터에서도 지운다.
+      prune: true
+      # 누군가 kubectl로 바꾸면 Git의 상태로 되돌린다.
+      selfHeal: true
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 1m

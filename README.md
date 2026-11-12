@@ -43,6 +43,7 @@ ERP 실적 수신기는 첫 발송에 한 번 503을 반환한 뒤 정상 응답
 | ERP팀이 "MES 실적이 안 들어온다"고 한다 | [ERP 전송 실패 런북](docs/runbooks/erp-delivery-failed.md) · [INC-2026-001](docs/incidents/2026-10-14-erp-delivery-backlog.md) |
 | ERP가 같은 생산오더를 다시 보내거나 접수 후 관리계획서가 바뀌었다 | [ERP 생산오더로 MES 작업지시 열기](docs/lessons/07-erp-order-intake.md) |
 | 배포나 DB 장애 중 앱이 요청을 받는지, 기존 실적은 복구되는지 확인하고 싶다 | [Kubernetes에서 한 건의 생산오더를 운영하기](docs/lessons/08-kubernetes-delivery.md) |
+| 배포가 `Progressing`·`Degraded`에서 멈췄거나, `kubectl`로 고친 값이 저절로 되돌아간다 | [배포 런북](docs/runbooks/gitops-deploy-stuck.md) · [설정 저장소와 Argo CD로 배포하기](docs/lessons/10-gitops-delivery.md) |
 | 완료 버튼을 두 번 눌렀거나 ERP 응답이 끊겼다 | [실적 중복 처리와 ERP 재전송](docs/lessons/01-completion-and-outbox.md) |
 | Grafana에서 응답 시간 지연을 찾았고, 개별 요청을 따라가고 싶다 | [Tempo 추적 실습](docs/production-lab.md#3-grafana에서-요청-따라가기) |
 | 데이터가 늘어난 뒤 조회가 느려졌다 | [p95부터 SQL 실행계획까지](docs/lessons/02-reading-a-slow-query.md) |
@@ -60,7 +61,7 @@ ISA-95는 기업 계획(L4)과 제조 운영(L3), 그 아래 제어·설비(L2~L
 |---|---|---|---|
 | L4 · ERP | 모의 ERP 화면, `erp-sender`, WireMock 실적 수신기 | 생산 일정(Production Schedule) 전송, 생산 실적(Production Performance) 수신 | 표준 메시지 형식(B2MML 등), 시스템 간 인증(P-09) |
 | L3 · MES | 라우팅, 관리계획서, 작업지시, 실적, 일일 생산실적표 | 제품 정의(Product Definition: 공정 순서와 검사 기준), 작업지시(Job Order), 실적 수집 | 공정 단위 실행과 인터락(P-01), LOT·품질 보류(P-02), 4M 변경점(P-03), 자재(P-04), 설비 모델(P-05) |
-| L3 운영 기반 | Outbox와 재전송, Prometheus·Grafana·Tempo, CI, Kubernetes, 런북과 장애 기록 | 표준 범위 밖. 팀이 L3 서비스를 운영하는 데 필요한 기술 | ERP 실패 경보(R-01), SLO(R-02), 수평 확장(R-03), 무중단 스키마 변경(R-04) |
+| L3 운영 기반 | Outbox와 재전송, Prometheus·Grafana·Tempo, CI, Kubernetes, GitOps 배포, 런북과 장애 기록 | 표준 범위 밖. 팀이 L3 서비스를 운영하는 데 필요한 기술 | ERP 실패 경보(R-01), SLO(R-02), 수평 확장(R-03), 무중단 스키마 변경(R-04), CI 발행과 배포 경보(R-08) |
 | L2~L0 · 설비 | 없음 | 설비 제어와 데이터 수집 | Modbus TCP·OPC UA 수집(P-05), 작업자 단말과 MQTT(P-06) |
 
 괄호의 ID는 [플랫폼 로드맵](docs/roadmap.md)의 항목입니다.
@@ -75,6 +76,7 @@ ISA-95는 기업 계획(L4)과 제조 운영(L3), 그 아래 제어·설비(L2~L
 |---|---|---|
 | Docker Compose | `http://127.0.0.1:8080` | Nginx가 React 화면을 제공합니다. 생산오더 전송은 `erp-sender`를 거쳐 Spring Boot로 들어가고, 나머지 API는 Spring Boot에 직접 연결됩니다. |
 | Kubernetes 실습 | `http://127.0.0.1:8080` | 로컬 kind 클러스터에서 같은 앱을 실행하고 `port-forward`로 Nginx에 접속합니다. |
+| GitOps 배포 실습 | `http://127.0.0.1:8080`, Argo CD `http://127.0.0.1:8081` | kind 클러스터에 레지스트리·설정 저장소·Argo CD를 더합니다. 배포는 설정 저장소 커밋으로 합니다. |
 | `bootRun`과 `npm run dev` | `http://localhost:5173` | Vite가 화면을 제공하고 API 요청을 8080의 Spring Boot로 전달합니다. 기본 단독 실행은 H2를 사용합니다. |
 
 JDK 17과 Node.js 22.12 이상을 사용합니다. 아래 명령은 저장소 루트에서 실행합니다. macOS에서 기본 Java가 다르면 먼저 `export JAVA_HOME="$(/usr/libexec/java_home -v 17)"`을 실행합니다.
@@ -130,6 +132,16 @@ kubectl --kubeconfig .env.kind/kubeconfig -n dumm2 port-forward svc/nginx 8080:8
 
 [모의 ERP](http://127.0.0.1:8080/erp/orders)에서 `demo`와 `.env.kind/demo-password` 파일의 값으로 로그인합니다. 실습 전용 kubeconfig와 비밀번호는 `.env.kind/`에 생성되고 Git에서 제외됩니다. 앱, PostgreSQL, ERP 시뮬레이터와 관측 도구가 별도 Pod에서 실행됩니다. 첫 주문을 완료한 뒤 DB 중단·경보·복구, 잘못된 이미지 롤백, 백업 복원 순서로 실습합니다. [Kubernetes 수업](docs/lessons/08-kubernetes-delivery.md)
 
+### GitOps 배포 실습
+
+같은 앱을 레지스트리, 설정 저장소, Argo CD를 거쳐 배포합니다. 위 Kubernetes 실습 클러스터와 동시에 띄우면 메모리가 모자랄 수 있으니 `kind delete cluster --name dumm2-lab --kubeconfig .env.kind/kubeconfig`로 먼저 지웁니다. 첫 실행은 10분쯤 걸리고, 마지막에 Argo CD 화면과 앱을 여는 port-forward 명령을 출력합니다.
+
+```bash
+bash deploy/gitops/up.sh
+```
+
+커밋한 코드를 배포할 때는 `bash deploy/gitops/release.sh`, 실습 환경을 지울 때는 `bash deploy/gitops/down.sh`를 실행합니다. 상태는 `.env.cd/`에 생기고 Git에서 제외됩니다. drift 복구, 잘못된 태그, `git revert` 롤백 순서로 실습합니다. [GitOps 수업](docs/lessons/10-gitops-delivery.md)
+
 ## 앱 모니터링
 
 Docker Compose로 Nginx, Spring Boot, PostgreSQL, 모의 ERP(`erp-sender`와 `wiremock`), Prometheus, Grafana, Tempo를 함께 실행합니다. 처음에는 저장소 루트에 로컬 비밀번호를 생성합니다. `.env`는 Git과 Docker 빌드 컨텍스트에서 제외되며, 실행할 때만 필요한 컨테이너에 secret 파일로 전달됩니다.
@@ -184,6 +196,7 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 | 화면 경로, 상세 주소, URL 검색 조건 | [라우트와 공통 레이아웃](frontend/src/main.tsx) · [게시판 검색](frontend/src/board/Board.tsx) · [일일 실적표 조회](frontend/src/mes/DailyProductionReport.tsx) |
 | Nginx의 React 파일 제공과 API 프록시 | [Nginx 설정](nginx/default.conf.template) · [이미지 빌드](Dockerfile) · [실습](docs/lessons/06-nginx.md) |
 | Kubernetes 배포, 앱 준비 상태, PostgreSQL PVC | [Kustomize](deploy/k8s/kustomization.yaml) · [앱](deploy/k8s/app.yaml) · [DB](deploy/k8s/postgres.yaml) · [CI](.github/workflows/kubernetes.yml) |
+| GitOps 배포: 이미지 발행, 설정 저장소 커밋, Argo CD 동기화 | [release.sh](deploy/gitops/release.sh) → [lab 오버레이](deploy/gitops/lab/kustomization.yaml) → [Application](deploy/gitops/argocd/application.yaml) · [검증](deploy/gitops/smoke.sh) · [수업](docs/lessons/10-gitops-delivery.md) |
 | 첨부파일 저장과 다운로드 | [첨부 엔티티](backend/src/main/java/dev/moon5/dumm2/board/Attachment.java) · [첨부파일 통합 테스트](backend/src/test/java/dev/moon5/dumm2/board/BoardFlowTest.java) |
 | 공용 라우팅과 품목별 관리계획서 | [초기 데이터](backend/src/main/java/dev/moon5/dumm2/mes/MesSeed.java) · [관리계획서 규칙](backend/src/main/java/dev/moon5/dumm2/mes/ControlPlan.java) · [관리 항목과 특성 코드](backend/src/main/java/dev/moon5/dumm2/mes/ControlPoint.java) |
 | 스키마 변경과 기존 행 채우기 | [공통 마이그레이션](backend/src/main/resources/db/migration/) · [DB별 마이그레이션](backend/src/main/resources/db/vendor/) · [V7 백필과 롤백 테스트](backend/src/test/java/dev/moon5/dumm2/mes/PostgresProductionTest.java) · [수업](docs/lessons/09-schema-migration.md) |

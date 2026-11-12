@@ -64,6 +64,12 @@
 | Kustomize | 여러 YAML 파일을 묶고 이미지 태그 같은 값을 덮어쓰는 도구. `kubectl`에 들어 있다 | [Kubernetes 기초](basics/05-kubernetes.md) |
 | port-forward | 내 컴퓨터의 포트를 클러스터 안의 Service로 잠시 연결하는 `kubectl` 기능 | [Kubernetes 기초](basics/05-kubernetes.md) |
 | CI | 코드를 올릴 때마다 빌드와 테스트를 자동으로 돌리는 것. Dumm2는 GitHub Actions를 쓴다 | [CI 설정](../.github/workflows/ci.yml) |
+| CD · GitOps | 검증된 변경을 자동으로 배포까지 이어 가는 것, 그리고 "클러스터의 원하는 상태를 Git에 두고, 클러스터가 그 Git을 따라가게" 하는 배포 방식. 배포 이력이 곧 Git 커밋 이력이 된다 | [GitOps 수업](lessons/10-gitops-delivery.md) |
+| 레지스트리 · 불변 태그 | 이미지를 올려 두고 내려받는 저장소, 그리고 한 번 붙이면 다른 내용으로 다시 쓰지 않는 이미지 태그. Dumm2 실습은 커밋 SHA를 태그로 쓴다 | [GitOps 수업](lessons/10-gitops-delivery.md#먼저-지킬-규칙) |
+| 설정 저장소 | 앱 코드와 따로, 환경마다 무엇을 배포할지(렌더링한 매니페스트)만 담는 Git 저장소. 여기에 커밋하는 것이 배포 요청이다 | [GitOps 수업](lessons/10-gitops-delivery.md#코드-따라-읽기) |
+| Argo CD · Application | 설정 저장소를 계속 읽어 클러스터를 그 상태로 맞추는 Kubernetes 컨트롤러, 그리고 "어느 저장소의 어느 폴더를 어느 네임스페이스에 맞춘다"는 Argo CD 설정 한 건 | [Application](../deploy/gitops/argocd/application.yaml) |
+| Sync · OutOfSync · Health | Argo CD가 보는 두 가지 상태. Sync는 클러스터가 Git과 같은지(Synced·OutOfSync), Health는 맞춘 리소스가 실제로 잘 도는지(Healthy·Progressing·Degraded)다 | [배포 런북](runbooks/gitops-deploy-stuck.md) |
+| drift · self-heal · prune | Git과 다르게 누군가 클러스터를 직접 바꾼 상태, 그것을 Git대로 되돌리는 Argo CD 기능, 그리고 Git에서 사라진 리소스를 클러스터에서도 지우는 기능 | [GitOps 수업](lessons/10-gitops-delivery.md#직접-재현하기) |
 
 ## 웹과 보안
 
