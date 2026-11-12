@@ -27,6 +27,46 @@ README의 [앱 모니터링](../README.md#앱-모니터링) 절차로 로컬 비
 
 기본 WireMock 시나리오는 시작 후 첫 발송에 한 번 503을 반환하고, 이후 발송에는 202를 반환합니다. 앱이 자동으로 재시도하므로 정상 실습에서 계속 **ERP 전송 완료**가 보이는 것이 예상 동작입니다.
 
+### 첫 발송의 503은 어디에 보이나
+
+503 뒤 1초 만에 재시도가 성공하므로, 화면에는 503이 거의 남지 않습니다. 성공하면 마지막 오류 칸도 비워집니다. 흔적이 남는 곳은 세 군데입니다.
+
+| 어디서 | 무엇이 보이나 |
+|---|---|
+| 작업지시 상세 | WireMock을 띄운 뒤 첫 지시만 **ERP 전송 완료 · 시도 2회**이고, 그다음 지시부터는 **시도 1회**입니다. 재시도를 기다리는 약 1초 동안 **ERP 대기 · 시도 1회** 옆에 `HTTP 503`이 붙지만, 화면은 2초마다 조회하므로 대개 놓칩니다. |
+| 앱 로그 | 같은 `eventId`로 WARN `ERP result delivery failed`(attempt 1, reason `HTTP 503`)가 찍히고, 약 1초 뒤 INFO `ERP result delivered`(attempt 2)가 찍힙니다. |
+| WireMock 요청 기록 | 같은 `Idempotency-Key`로 들어온 요청 두 건이 보입니다. 첫 건은 503, 둘째 건은 202입니다. |
+
+앱 로그는 JSON 한 줄씩 찍히므로 jq로 ERP 발송 줄만 고릅니다.
+
+```bash
+docker compose logs --no-log-prefix app | jq -R -c 'fromjson? | select((.message // "") | startswith("ERP result")) | {ts: ."@timestamp", message, eventId, attempt, reason}'
+```
+
+정상이면 지시 두 건을 완료한 뒤 이렇게 보입니다. ID와 시각은 실행할 때마다 다르고, 아래에는 줄여서 적었습니다.
+
+```text
+{"ts":"2026-11-12T00:32:33.181Z","message":"ERP result delivery failed","eventId":"8230ef0b-…","attempt":1,"reason":"HTTP 503"}
+{"ts":"2026-11-12T00:32:34.206Z","message":"ERP result delivered","eventId":"8230ef0b-…","attempt":2,"reason":null}
+{"ts":"2026-11-12T00:32:39.260Z","message":"ERP result delivered","eventId":"62fab9af-…","attempt":1,"reason":null}
+```
+
+ERP 쪽에서 받은 요청은 WireMock 관리 API로 봅니다. 오래된 요청부터 나오도록 뒤집었습니다.
+
+```bash
+curl -s http://127.0.0.1:8089/__admin/requests | jq -c '.requests | reverse | .[] | {at: .request.loggedDateString, status: .response.status, key: .request.headers["Idempotency-Key"]}'
+```
+
+`key`가 로그의 `eventId`와 같습니다. MES는 재시도할 때도 키를 바꾸지 않으므로, ERP가 이 키로 중복을 걸러 낼 수 있습니다.
+
+503을 다시 보고 싶으면 시나리오를 처음 상태로 되돌린 뒤 새 지시를 완료합니다. 정상이면 `200`이 출력됩니다. WireMock 컨테이너를 재시작해도 시나리오는 처음 상태로 돌아갑니다. 그래서 아래 실패 실습에서 WireMock을 다시 켜고 재전송하면, 그 재전송도 한 번 503을 받은 뒤 성공해 **시도 2회**로 끝납니다.
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8089/__admin/scenarios/reset
+```
+
+### WireMock을 멈춰 실패 상태 만들기
+
 이번에는 ERP 실적 수신기를 멈춰 **MES에는 실적이 저장됐고 ERP 전송은 실패한 상태**를 유지합니다. 아래 명령은 회사 PC의 저장소 루트에서 실행합니다.
 
 1. `docker compose stop wiremock`으로 ERP 실적 수신기를 멈춥니다. `erp-sender`는 계속 실행됩니다.
@@ -34,7 +74,7 @@ README의 [앱 모니터링](../README.md#앱-모니터링) 절차로 로컬 비
 3. 상세에서 **작업지시 완료**, 양품 100개와 ERP 상태를 봅니다. 자동 재시도 동안 기다려 **ERP 실패 · 시도 3회**와 **ERP 재전송** 버튼이 보이면 다음으로 갑니다. 이 실습에서는 대략 10~20초 안에 확인할 수 있으며, 이미 쌓인 전송 대기 건이 있으면 더 걸릴 수 있습니다.
 4. 새로고침해 같은 작업지시의 실적이 조회되는지 확인하고, 화면에 보이는 **이벤트 ID**를 적습니다.
 5. `docker compose start wiremock`으로 ERP를 복구합니다. 해당 작업지시 상세에서 **ERP 재전송**을 누릅니다. 실패 상태의 발송은 이 버튼으로 다시 요청합니다.
-6. **ERP 전송 완료**를 확인하고 전후 양품·불량 수량과 이벤트 ID를 비교합니다. 실적 수량과 이벤트 ID는 같고, 발송 상태가 성공으로 바뀝니다.
+6. **ERP 전송 완료**를 확인하고 전후 양품·불량 수량과 이벤트 ID를 비교합니다. 실적 수량과 이벤트 ID는 같고, 발송 상태가 성공으로 바뀝니다. 다시 켠 WireMock이 첫 요청에 503을 한 번 돌려주므로 시도 횟수는 **2회**입니다. [503이 보이는 곳](#첫-발송의-503은-어디에-보이나)
 
 같은 작업지시의 실적을 DB에서도 확인하고 싶다면 아래 조회를 실행합니다. 여러 지시가 있으면 작업지시 ID와 화면의 앞 8자리를 맞춰 봅니다.
 

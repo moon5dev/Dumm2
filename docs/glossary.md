@@ -38,6 +38,7 @@
 | 인덱스 · 실행계획 | 조회를 빠르게 하는 DB의 색인, 그리고 DB가 쿼리를 어떻게 실행할지 보여 주는 계획표 | [느린 조회 수업](lessons/02-reading-a-slow-query.md) |
 | H2 · PostgreSQL | 개발·테스트에서 쓰는 가벼운 Java 내장 DB, 그리고 운영에서 쓰는 DB | [README의 실행](../README.md#실행) |
 | Testcontainers · WireMock | 테스트 중에 진짜 PostgreSQL을 컨테이너로 띄우는 도구, 그리고 외부 HTTP 서버(ERP)를 흉내 내는 도구 | [실습 순서](production-lab.md#코드와-테스트로-확인하기) |
+| WireMock 시나리오 | 요청이 올 때마다 상태를 바꿔, 같은 요청에도 다른 응답을 돌려주는 WireMock 기능. Dumm2의 ERP 수신기는 시작 후 첫 실적 발송에만 503을 돌려준다 | [503이 보이는 곳](production-lab.md#첫-발송의-503은-어디에-보이나) |
 
 ## 컨테이너와 배포
 
