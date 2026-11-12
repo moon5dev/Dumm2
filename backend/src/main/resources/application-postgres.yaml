@@ -3,3 +3,5 @@ spring:
     url: ${DUMM2_DB_URL:jdbc:postgresql://localhost:5432/dumm2}
     username: ${DUMM2_DB_USER:dumm2}
     password: ${DUMM2_DB_PASSWORD:}
+  flyway:
+    locations: classpath:db/migration,classpath:db/vendor/postgresql

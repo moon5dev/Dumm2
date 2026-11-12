@@ -73,6 +73,9 @@ has_completion_trace() {
     jq -e '.traces | length > 0' >/dev/null
 }
 
+# DB와 앱이 동시에 떠도 앱은 죽지 않고 Flyway 접속 재시도로 DB를 기다려야 한다(INC-2026-003).
+k get pods -l app=dumm2-app -o json |
+  jq -e 'all(.items[] | select(.metadata.deletionTimestamp == null); .status.containerStatuses[0].restartCount == 0)' >/dev/null
 http -f "$site/erp/orders" | grep -q 'id="root"'
 [[ "$(http -o /dev/null -w '%{http_code}' "$site/actuator/prometheus")" == 404 ]]
 [[ "$(http -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' "$site/api/erp/production-orders")" == 403 ]]

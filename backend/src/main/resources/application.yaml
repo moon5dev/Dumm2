@@ -15,7 +15,9 @@ spring:
       ddl-auto: validate
   flyway:
     # H2와 PostgreSQL이 같은 마이그레이션을 적용한다. DB마다 문법이 다른 파일만 vendor 폴더에 둔다.
-    locations: classpath:db/migration,classpath:db/vendor/{vendor}
+    # {vendor} 자리표시자는 쓰지 않는다. DB 종류를 알아내려고 기동 중에 바로 접속하므로,
+    # DB가 아직 안 떴을 때 Flyway의 접속 재시도보다 먼저 앱이 죽는다. PostgreSQL 경로는 postgres 프로필이 정한다.
+    locations: classpath:db/migration,classpath:db/vendor/h2
   servlet:
     multipart:
       max-file-size: 5MB

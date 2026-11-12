@@ -10,7 +10,8 @@
 - 기존 행의 코드는 마이그레이션이 채운다. 코드를 알 수 없는 이름이 남아 있으면 추측해서 채우지 않고 마이그레이션을 실패시킨다.
 - 한 관리계획서의 같은 공정에는 같은 특성이 한 번만 들어간다. 도메인 코드와 DB 고유 인덱스가 함께 이 규칙을 지킨다.
 - 스키마는 Flyway만 만든다. H2, PostgreSQL, 테스트가 모두 같은 V1~V7을 적용하고 Hibernate는 엔티티와 테이블이 맞는지 `validate`만 한다.
-- DB마다 문법이 다른 마이그레이션만 `db/vendor/{vendor}`에 둔다. 같은 버전 번호와 이름을 쓰고, 운영 기준은 PostgreSQL 파일이다.
+- DB마다 문법이 다른 마이그레이션만 `db/vendor/h2`와 `db/vendor/postgresql`에 둔다. 같은 버전 번호와 이름을 쓰고, 운영 기준은 PostgreSQL 파일이다.
+- 마이그레이션 경로는 DB에 접속하기 전에 정해진다. 앱이 DB보다 먼저 떠도 죽지 않고 Flyway의 접속 재시도로 기다려야 하기 때문이다. [INC-2026-003](../incidents/2026-11-12-flyway-vendor-crashloop.md)
 
 ## 무엇을 언제 쓰나
 
@@ -20,7 +21,7 @@
 | **Flyway를 모든 DB에 적용 (선택)** | 운영 DB 변경을 버전으로 남기고 어느 환경에서나 같은 순서로 재현해야 할 때 | 모든 변경에 SQL을 직접 쓴다. 한 번 적용된 파일은 고칠 수 없으므로 실수는 다음 버전으로 바로잡는다. |
 | 테스트도 PostgreSQL에서만 실행 | DB별 문법 차이가 많아 H2로는 확인할 수 없을 때 | 모든 테스트에 Docker가 필요하고 느려진다. 이 저장소는 빠른 `test`(H2)와 `postgresTest`를 분리해 둔다. |
 
-H2는 부분 인덱스(`create index … where …`)를 지원하지 않는다. 그래서 V3만 [PostgreSQL용](../../backend/src/main/resources/db/vendor/postgresql/V3__report_and_outbox_indexes.sql)과 [H2용](../../backend/src/main/resources/db/vendor/h2/V3__report_and_outbox_indexes.sql)으로 나눴다. 파일을 옮겨도 Flyway는 내용의 체크섬과 버전으로 이력을 비교하므로, 이미 V3를 적용한 PostgreSQL 볼륨은 그대로 동작한다. [Spring Boot의 Flyway 설정과 `{vendor}`](https://docs.spring.io/spring-boot/how-to/data-initialization.html#howto.data-initialization.migration-tool.flyway)
+H2는 부분 인덱스(`create index … where …`)를 지원하지 않는다. 그래서 V3만 [PostgreSQL용](../../backend/src/main/resources/db/vendor/postgresql/V3__report_and_outbox_indexes.sql)과 [H2용](../../backend/src/main/resources/db/vendor/h2/V3__report_and_outbox_indexes.sql)으로 나눴다. 파일을 옮겨도 Flyway는 내용의 체크섬과 버전으로 이력을 비교하므로, 이미 V3를 적용한 PostgreSQL 볼륨은 그대로 동작한다. [Spring Boot의 Flyway 설정](https://docs.spring.io/spring-boot/how-to/data-initialization.html#howto.data-initialization.migration-tool.flyway)
 
 특성 값을 DB `check` 제약으로도 제한했다. Java enum에 값이 하나 추가되면 같은 릴리스에 제약을 바꾸는 마이그레이션도 있어야 한다. 번거롭지만 다른 클라이언트가 DB에 직접 쓰더라도 앱이 읽지 못하는 코드가 저장되는 것을 막는다.
 
@@ -30,7 +31,7 @@ PostgreSQL은 DDL도 트랜잭션 안에서 되돌린다. 알 수 없는 이름�
 
 1. **변경 SQL.** 컬럼을 추가하고, 알려진 이름으로 코드를 채운 뒤 `not null`과 `check`, 고유 인덱스를 건다. 순서를 바꾸면 어디서 실패할지 생각해 본다. [V7](../../backend/src/main/resources/db/migration/V7__control_point_characteristic.sql)
 2. **도메인.** 관리 항목의 중복을 이름이 아닌 공정·특성으로 판단하고, `pointsOf(TORQUE)`로 기준을 고른다. [관리 항목](../../backend/src/main/java/dev/moon5/dumm2/mes/ControlPoint.java) · [관리계획서](../../backend/src/main/java/dev/moon5/dumm2/mes/ControlPlan.java) · [ERP 오더 접수](../../backend/src/main/java/dev/moon5/dumm2/mes/WorkOrders.java)
-3. **설정.** 기본 설정 하나에서 H2와 PostgreSQL 모두 같은 `locations`를 쓴다. `{vendor}`는 Spring Boot가 접속한 DB 종류로 바꾼다. [기본 설정](../../backend/src/main/resources/application.yaml) · [PostgreSQL 프로필](../../backend/src/main/resources/application-postgres.yaml)
+3. **설정.** 기본 설정은 `db/migration`과 `db/vendor/h2`를, `postgres` 프로필은 `db/migration`과 `db/vendor/postgresql`을 쓴다. Spring Boot의 `{vendor}` 자리표시자를 쓰면 파일 하나로 줄일 수 있지만, DB 종류를 알아내려고 기동하자마자 DB에 접속한다. Kubernetes처럼 DB와 앱이 동시에 뜨는 곳에서는 Flyway의 접속 재시도가 시작되기도 전에 앱이 죽는다. [기본 설정](../../backend/src/main/resources/application.yaml) · [PostgreSQL 프로필](../../backend/src/main/resources/application-postgres.yaml) · [기동 테스트](../../backend/src/test/java/dev/moon5/dumm2/DatabaseStartupTest.java)
 4. **테스트 설정.** 테스트용 파일이 `src/test/resources/application.yaml`에 있으면 main의 같은 경로 파일을 통째로 가린다. 그래서 `config/application.yaml`로 옮겨 테스트에 필요한 값만 덮어쓰게 했다. [테스트 설정](../../backend/src/test/resources/config/application.yaml) · [Spring Boot 설정 파일 위치](https://docs.spring.io/spring-boot/reference/features/external-config.html#features.external-config.files)
 5. **증명.** V6 스키마에 예전 형태의 행을 넣고 V7을 적용해 코드가 채워지는지 본다. 알 수 없는 이름이 있는 스키마에서는 V7이 실패하고 V6에 머무는지 확인한다. [PostgreSQL 통합 테스트](../../backend/src/test/java/dev/moon5/dumm2/mes/PostgresProductionTest.java) · [도메인 단위 테스트](../../backend/src/test/java/dev/moon5/dumm2/mes/ControlPlanTest.java)
 
@@ -40,7 +41,7 @@ PostgreSQL은 DDL도 트랜잭션 안에서 되돌린다. 알 수 없는 이름�
 
 ```bash
 cd backend
-./gradlew test --tests '*ControlPlanTest' --tests '*MesFlowTest'
+./gradlew test --tests '*ControlPlanTest' --tests '*MesFlowTest' --tests '*DatabaseStartupTest'
 ./gradlew postgresTest --tests '*PostgresProductionTest.backfillsCharacteristicCodesAndRollsBackOnAnUnknownPointName'
 ```
 
