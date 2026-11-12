@@ -1,0 +1,6 @@
+# git blame이 건너뛸 커밋 목록이다. 로직은 그대로 두고 코드 모양만 바꾼 커밋을 한 줄에 하나씩 적는다.
+# 로컬에서 쓰려면 한 번만 실행한다: git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub의 blame 화면은 이 파일을 알아서 읽는다. 왜 쓰는지는 docs/lessons/11-code-style-and-static-analysis.md에 있다.
+
+# style: format Java with Palantir Java Format and JS and TS with Prettier
+d3fa1f5bce09fbda7c3326cde3f446cf897412b8

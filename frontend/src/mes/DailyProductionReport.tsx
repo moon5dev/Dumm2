@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '../api';
 import { ServerMesGrid } from './MesGrid';
 import { deliveryLabel, WorkOrderLink, type DeliveryStatus } from './WorkOrders';
+import { formText } from '../form';
 
 const API = '/api/mes/reports/daily-production';
 const REPORT_ZONE = 'Asia/Seoul';
@@ -63,8 +64,8 @@ export function DailyProductionReport() {
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const date = String(form.get('date'));
-    const itemCode = String(form.get('itemCode')).trim();
+    const date = formText(form, 'date');
+    const itemCode = formText(form, 'itemCode').trim();
     const params = new URLSearchParams({ date });
     if (itemCode) params.set('itemCode', itemCode);
     if (queryKey === params.toString()) {

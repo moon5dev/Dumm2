@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { errorMessage, useQuery, write } from '../api';
+import { formText } from '../form';
 
 const POSTS = '/api/board/posts';
 
@@ -35,7 +36,7 @@ export function BoardList({ username }: { username?: string | null }) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = String(new FormData(event.currentTarget).get('q')).trim();
+    const value = formText(new FormData(event.currentTarget), 'q').trim();
     const nextQuery = listUrl(value);
     if (queryKey !== nextQuery) setQuery(nextQuery);
   }
@@ -167,8 +168,8 @@ function PostForm({ post, onSaved }: { post?: Post; onSaved?: () => void }) {
         onSaved?.();
       } else {
         const response = await write(POSTS, { method: 'POST', body: data });
-        const created: { id: number } = await response.json();
-        navigate(`/board/${created.id}`);
+        const created = (await response.json()) as { id: number };
+        void navigate(`/board/${created.id}`);
       }
     } catch (error) {
       setError(errorMessage(error));
@@ -178,7 +179,7 @@ function PostForm({ post, onSaved }: { post?: Post; onSaved?: () => void }) {
   }
 
   return (
-    <form className="stack" onSubmit={submit}>
+    <form className="stack" onSubmit={(event) => void submit(event)}>
       <label>
         제목
         <input name="title" required maxLength={120} defaultValue={post?.title} />
@@ -221,7 +222,7 @@ export function BoardDetail({ id, username }: { id: string; username?: string | 
     setDeleting(true);
     try {
       await write(`${POSTS}/${id}`, { method: 'DELETE' });
-      navigate('/board');
+      void navigate('/board');
     } catch (error) {
       setDeleteError(errorMessage(error));
     } finally {
@@ -278,7 +279,7 @@ export function BoardDetail({ id, username }: { id: string; username?: string | 
                 {editing ? '수정 취소' : '수정'}
               </button>
               {!editing && (
-                <button className="danger" onClick={remove} disabled={deleting}>
+                <button className="danger" onClick={() => void remove()} disabled={deleting}>
                   삭제
                 </button>
               )}

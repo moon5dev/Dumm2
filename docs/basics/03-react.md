@@ -118,7 +118,7 @@ await postJson(`${ORDERS}/${id}/completion`, { requestId: attempt.current.id, to
 
 ## 직접 해보기
 
-[Node.js](https://nodejs.org/) 22.12 이상이 필요하다. Compose 스택이 떠 있는 상태에서 시작한다([Compose 기초](02-compose.md)). Vite가 `/api`를 8080으로 넘기면, 그 8080에서 Nginx가 다시 앱으로 넘겨 준다. 그래서 Java를 따로 실행하지 않아도 된다.
+[Node.js](https://nodejs.org/) 22.13 이상이 필요하다. Compose 스택이 떠 있는 상태에서 시작한다([Compose 기초](02-compose.md)). Vite가 `/api`를 8080으로 넘기면, 그 8080에서 Nginx가 다시 앱으로 넘겨 준다. 그래서 Java를 따로 실행하지 않아도 된다.
 
 **1. 개발 서버를 띄운다.**
 

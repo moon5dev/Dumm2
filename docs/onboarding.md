@@ -63,6 +63,7 @@ ERP 실적 수신기는 첫 요청에 한 번 503을 반환한 뒤 정상 응답
 | React Router · 경로와 검색 조건 | 필터를 걸고 상세를 본 뒤 뒤로 간다. | [화면 라우팅 수업](lessons/05-react-router.md)에서 URL로 검색을 복원하는 흐름과 직접 접속을 확인한다. |
 | Nginx · 리버스 프록시 | 페이지는 열리는데 목록이 502나 504를 반환한다. | [Nginx 수업](lessons/06-nginx.md)에서 화면 파일과 API가 어느 컨테이너에서 응답하는지 확인한다. |
 | Prometheus · Grafana · OpenTelemetry · Tempo | 전체 요청은 정상처럼 보이는데 mini-MES의 응답 시간이 튄다. | [p95 수업](lessons/02-reading-a-slow-query.md)에서 요청 범위를 좁히고, 한 요청의 트레이스로 넘어간다. |
+| ESLint · Prettier · Error Prone | 동료의 변경이 CI의 `npm run lint`에서 `no-misused-promises`로 실패했다. 동료는 화면이 잘 동작한다고 한다. | [코드 규칙 수업](lessons/11-code-style-and-static-analysis.md)의 재현 2와 4를 따라 하고, 화면이 같아도 규칙이 막는 이유를 설명한다. |
 | k6 · SQL 실행계획 | 이력 조회가 느려졌고 인덱스가 도움이 될지 판단해야 한다. | [실행계획 SQL](../performance/explain.sql)과 [k6 시나리오](../performance/production-history.js)를 읽고, 어떤 측정으로 개선을 확인할지 정한다. |
 
 **끝났다고 보는 기준:** API가 502·504일 때 그 응답을 만든 것이 Nginx인지 Spring인지 로그로 구분하고, "목록이 느리다"는 문의를 Grafana → 트레이스 → 실행계획 순서로 어디까지 좁힐 수 있는지 설명한다.
@@ -92,6 +93,7 @@ ERP 실적 수신기는 첫 요청에 한 번 503을 반환한 뒤 정상 응답
 | T-07 | 생산관리팀: "작업지시를 수량순으로 정렬하면 다음 페이지에 더 작은 수량이 있어요." | [MES 그리드 수업](lessons/04-mes-grid.md) |
 | T-08 | 현장: "상세를 보고 뒤로 가면 검색 조건이 사라져요." | [화면 라우팅 수업](lessons/05-react-router.md) |
 | T-09 | 운영: "점심 직후 mini-MES p95가 두 배가 됐어요." | [p95 수업](lessons/02-reading-a-slow-query.md) |
+| T-10 | 동료 개발자: "CI가 `spotlessCheck`에서 실패했는데, 제 IntelliJ에서는 정렬돼 있어요." | [코드 규칙 수업](lessons/11-code-style-and-static-analysis.md#자주-막히는-곳) |
 
 몇몇 문의는 지금 동작이 맞아서 "버그가 아니다"가 답이다. 그럴 때도 왜 맞는지를 근거로 설명한다.
 
@@ -124,6 +126,8 @@ cd backend
 ./gradlew test --tests '*WorkOrderRulesTest' --tests '*ControlPlanTest'
 ./gradlew test postgresTest
 ```
+
+직접 변경을 올리기 전에는 [코드 규칙 검사](../README.md#코드-규칙-검사)를 돌린다. 모양은 포매터가 정하므로 리뷰에서는 로직만 본다.
 
 ## 그 다음
 

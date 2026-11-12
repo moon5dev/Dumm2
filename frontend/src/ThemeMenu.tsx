@@ -13,14 +13,17 @@ const DEFAULT: Appearance = { mode: 'light', accent: 'blue' };
 
 function storedAppearance(): Appearance {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as {
+      mode?: unknown;
+      accent?: unknown;
+    } | null;
     if (
       saved &&
       (saved.mode === 'light' || saved.mode === 'dark') &&
       typeof saved.accent === 'string' &&
       Object.hasOwn(ACCENTS, saved.accent)
     ) {
-      return { mode: saved.mode, accent: saved.accent };
+      return { mode: saved.mode, accent: saved.accent as Appearance['accent'] };
     }
   } catch {
     // The default also covers unavailable storage and obsolete settings.

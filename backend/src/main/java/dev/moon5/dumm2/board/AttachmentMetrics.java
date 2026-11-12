@@ -25,10 +25,10 @@ class AttachmentMetrics {
     }
 
     void uploaded(long bytes) {
-        uploads.increment(bytes);
+        uploads.increment((double) bytes);
     }
 
     void downloadPrepared(long bytes) {
-        downloads.increment(bytes);
+        downloads.increment((double) bytes);
     }
 }

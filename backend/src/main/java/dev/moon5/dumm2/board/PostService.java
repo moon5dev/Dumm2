@@ -30,6 +30,8 @@ class PostService {
             Instant createdAt,
             List<PostRepository.AttachmentInfo> attachments) {}
 
+    // 레코드의 equals는 배열을 내용이 아니라 참조로 비교한다. Download는 응답 본문으로 넘기기만 하고 비교하지 않는다.
+    @SuppressWarnings("ArrayRecordComponent")
     record Download(String name, byte[] content) {}
 
     private final PostRepository posts;

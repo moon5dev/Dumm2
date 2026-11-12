@@ -94,6 +94,18 @@
 | Vite | 개발 중에는 화면을 바로 보여 주고, 배포할 때는 파일을 묶어(번들) 주는 도구 | [React 기초](basics/03-react.md) |
 | SPA · 라우팅 | 한 HTML 페이지에서 JavaScript가 화면을 바꾸는 방식, 그리고 URL에 맞는 화면을 고르는 것 | [라우팅 수업](lessons/05-react-router.md) |
 
+## 코드 규칙
+
+| 용어 | 뜻 | 더 볼 곳 |
+|---|---|---|
+| 정적 분석 · 린터 | 프로그램을 실행하지 않고 코드만 읽어 버그가 되기 쉬운 패턴을 찾는 것, 그리고 그 도구. Dumm2는 JS·TS에 ESLint, Java에 Error Prone을 쓴다 | [코드 규칙 수업](lessons/11-code-style-and-static-analysis.md) |
+| 포매터 | 들여쓰기·줄바꿈·따옴표 같은 코드 모양을 정해진 규칙으로 다시 써 주는 도구. JS·TS는 Prettier, Java는 Spotless가 Palantir Java Format을 돌린다 | [코드 규칙 수업](lessons/11-code-style-and-static-analysis.md#무엇을-언제-쓰나) |
+| EditorConfig | 문자 인코딩, 줄 끝 문자, 마지막 줄바꿈, 들여쓰기를 편집기에 알려 주는 `.editorconfig` 파일. 대부분의 편집기가 저장할 때 이 규칙을 따른다 | [.editorconfig](../.editorconfig) |
+| ESLint · typescript-eslint | JS·TS 린터와, TypeScript의 타입 정보를 써서 처리하지 않은 Promise나 `any` 같은 실수를 찾는 규칙 묶음 | [ESLint 설정](../eslint.config.js) |
+| Error Prone | Google이 만든 Java 컴파일러 플러그인. 컴파일하면서 흔한 버그 패턴을 찾고, 검사마다 설명 페이지가 있다 | [Gradle 설정](../backend/build.gradle) |
+| `-Werror` · `--max-warnings 0` | 경고가 하나라도 있으면 실패로 다루는 옵션. 앞의 것은 Java 컴파일러, 뒤의 것은 ESLint 옵션이다 | [코드 규칙 수업](lessons/11-code-style-and-static-analysis.md#먼저-지킬-규칙) |
+| `.git-blame-ignore-revs` | `git blame`이 건너뛸 커밋 목록. 전체 정렬 커밋 때문에 모든 줄의 마지막 수정자가 그 커밋으로 보이는 것을 막는다 | [코드 규칙 수업](lessons/11-code-style-and-static-analysis.md#6-정렬-커밋을-건너뛰고-blame-보기) |
+
 ## 관측과 운영
 
 | 용어 | 뜻 | 더 볼 곳 |

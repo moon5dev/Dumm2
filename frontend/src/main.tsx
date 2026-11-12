@@ -12,6 +12,7 @@ import {
   useParams,
 } from 'react-router';
 import { errorMessage, useQuery, write } from './api';
+import { formText } from './form';
 import { BoardDetail, BoardList, NewPost } from './board/Board';
 import { ErpOrders } from './erp/ErpOrders';
 import { DailyProductionReport } from './mes/DailyProductionReport';
@@ -129,8 +130,8 @@ function SessionMenu({ username, refresh }: { username?: string | null; refresh:
       await write('/api/login', {
         method: 'POST',
         body: new URLSearchParams({
-          username: String(data.get('username')),
-          password: String(data.get('password')),
+          username: formText(data, 'username'),
+          password: formText(data, 'password'),
         }),
       });
       setOpen(false);
@@ -160,7 +161,7 @@ function SessionMenu({ username, refresh }: { username?: string | null; refresh:
       {username ? (
         <>
           <span className="session-user">{username}</span>
-          <button className="secondary" onClick={logout} disabled={busy}>
+          <button className="secondary" onClick={() => void logout()} disabled={busy}>
             로그아웃
           </button>
         </>
@@ -177,7 +178,7 @@ function SessionMenu({ username, refresh }: { username?: string | null; refresh:
         </button>
       )}
       {open && !username && (
-        <form className="login-form panel stack" onSubmit={submit}>
+        <form className="login-form panel stack" onSubmit={(event) => void submit(event)}>
           <strong>데모 계정으로 로그인</strong>
           <p className="muted">
             아이디 <code>demo</code>와 실행할 때 설정한 비밀번호를 사용하세요.

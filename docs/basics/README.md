@@ -19,8 +19,8 @@ Dumm2는 Docker, Compose, Kubernetes, React, Spring Security 위에서 돌아간
 | Git | 처음부터 | [git-scm.com](https://git-scm.com/downloads) |
 | Docker Desktop | 1·2·4·5번 | [docs.docker.com/desktop](https://docs.docker.com/desktop/) |
 | jq | 로그와 JSON 응답을 읽을 때 | macOS `brew install jq`, 그 밖은 [jq](https://github.com/jqlang/jq) |
-| Node.js 22.12 이상 | 3번에서 화면을 직접 고칠 때 | [nodejs.org](https://nodejs.org/) |
+| Node.js 22.13 이상 | 3번에서 화면을 직접 고칠 때, [코드 규칙 검사](../../README.md#코드-규칙-검사)를 돌릴 때 | [nodejs.org](https://nodejs.org/) |
 | kind, kubectl | 5번 | macOS `brew install kind kubectl`, 그 밖은 [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation) · [kubectl](https://kubernetes.io/docs/tasks/tools/) |
-| JDK 17 | Docker 없이 백엔드를 직접 실행할 때만 | [README의 실행](../../README.md#실행) |
+| JDK 17 | Docker 없이 백엔드를 직접 실행하거나 Java 정렬·검사를 돌릴 때 | [README의 실행](../../README.md#실행) |
 
 Windows에서는 명령을 Git Bash나 WSL에서 실행한다.

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { errorMessage, write } from '../api';
+import { formText } from '../form';
 
 type Receipt = {
   id: string;
@@ -32,11 +33,11 @@ export function ErpOrders({ username }: { username?: string | null }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderNumber: orderNumber.trim(),
-          itemCode: String(form.get('itemCode')).trim(),
+          itemCode: formText(form, 'itemCode').trim(),
           quantity: Number(form.get('quantity')),
         }),
       });
-      setResult({ order: await response.json(), replay: response.status === 200 });
+      setResult({ order: (await response.json()) as Receipt, replay: response.status === 200 });
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -56,7 +57,7 @@ export function ErpOrders({ username }: { username?: string | null }) {
         </Link>
       </div>
       {username ? (
-        <form className="panel stack" onSubmit={send}>
+        <form className="panel stack" onSubmit={(event) => void send(event)}>
           <h2>생산오더 전송</h2>
           <label>
             ERP 주문번호

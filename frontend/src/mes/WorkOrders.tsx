@@ -3,6 +3,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { Link } from 'react-router';
 import { errorMessage, useQuery, write } from '../api';
 import { ServerMesGrid } from './MesGrid';
+import { formText } from '../form';
 
 const ORDERS = '/api/mes/work-orders';
 
@@ -141,8 +142,8 @@ export function WorkOrderList() {
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const itemCode = String(form.get('itemCode')).trim();
-    const erp = String(form.get('erp'));
+    const itemCode = formText(form, 'itemCode').trim();
+    const erp = formText(form, 'erp');
     setSearch((previous) => ({ itemCode, erp, revision: previous.revision + 1 }));
   }
 
@@ -282,7 +283,7 @@ export function WorkOrderDetail({ id, username }: { id: string; username?: strin
               )}
               {status === 'FAILED' && username && (
                 <div className="actions">
-                  <button disabled={busy} onClick={retry}>
+                  <button disabled={busy} onClick={() => void retry()}>
                     ERP 재전송
                   </button>
                 </div>
@@ -328,7 +329,7 @@ function CompletionForm({ id, onComplete }: { id: string; onComplete: () => void
   }
 
   return (
-    <form className="stack" onSubmit={complete}>
+    <form className="stack" onSubmit={(event) => void complete(event)}>
       <label>
         측정 토크 (N·m)
         <input name="torque" type="number" min="0" max="999999999.999" step="0.001" required />

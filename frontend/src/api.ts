@@ -9,7 +9,7 @@ export function errorMessage(error: unknown) {
 async function request(path: string, options?: RequestInit): Promise<Response> {
   const response = await fetch(path, { credentials: 'same-origin', ...options });
   if (!response.ok) {
-    const problem = await response.json().catch(() => null);
+    const problem = (await response.json().catch(() => null)) as { detail?: string } | null;
     const fallback: Record<number, string> = {
       400: '입력값을 확인해 주세요.',
       401: '로그인 정보를 확인해 주세요.',
@@ -24,7 +24,7 @@ async function request(path: string, options?: RequestInit): Promise<Response> {
 
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await request(path, options);
-  return response.json();
+  return (await response.json()) as T;
 }
 
 export async function write(path: string, options: RequestInit): Promise<Response> {

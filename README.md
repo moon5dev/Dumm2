@@ -44,6 +44,7 @@ ERP 실적 수신기는 첫 발송에 한 번 503을 반환한 뒤 정상 응답
 | ERP가 같은 생산오더를 다시 보내거나 접수 후 관리계획서가 바뀌었다 | [ERP 생산오더로 MES 작업지시 열기](docs/lessons/07-erp-order-intake.md) |
 | 배포나 DB 장애 중 앱이 요청을 받는지, 기존 실적은 복구되는지 확인하고 싶다 | [Kubernetes에서 한 건의 생산오더를 운영하기](docs/lessons/08-kubernetes-delivery.md) |
 | 배포가 `Progressing`·`Degraded`에서 멈췄거나, `kubectl`로 고친 값이 저절로 되돌아간다 | [배포 런북](docs/runbooks/gitops-deploy-stuck.md) · [설정 저장소와 Argo CD로 배포하기](docs/lessons/10-gitops-delivery.md) |
+| CI가 `npm run lint`·`format:check`·`spotlessCheck`에서 실패했거나, 컴파일이 `warnings found and -Werror specified`로 멈췄다 | [코드 규칙 검사](#코드-규칙-검사) · [코드 모양과 정적 분석을 CI로 강제하기](docs/lessons/11-code-style-and-static-analysis.md) |
 | 완료 버튼을 두 번 눌렀거나 ERP 응답이 끊겼다 | [실적 중복 처리와 ERP 재전송](docs/lessons/01-completion-and-outbox.md) |
 | Grafana에서 응답 시간 지연을 찾았고, 개별 요청을 따라가고 싶다 | [Tempo 추적 실습](docs/production-lab.md#3-grafana에서-요청-따라가기) |
 | 데이터가 늘어난 뒤 조회가 느려졌다 | [p95부터 SQL 실행계획까지](docs/lessons/02-reading-a-slow-query.md) |
@@ -79,7 +80,7 @@ ISA-95는 기업 계획(L4)과 제조 운영(L3), 그 아래 제어·설비(L2~L
 | GitOps 배포 실습 | `http://127.0.0.1:8080`, Argo CD `http://127.0.0.1:8081` | kind 클러스터에 레지스트리·설정 저장소·Argo CD를 더합니다. 배포는 설정 저장소 커밋으로 합니다. |
 | `bootRun`과 `npm run dev` | `http://localhost:5173` | Vite가 화면을 제공하고 API 요청을 8080의 Spring Boot로 전달합니다. 기본 단독 실행은 H2를 사용합니다. |
 
-JDK 17과 Node.js 22.12 이상을 사용합니다. 아래 명령은 저장소 루트에서 실행합니다. macOS에서 기본 Java가 다르면 먼저 `export JAVA_HOME="$(/usr/libexec/java_home -v 17)"`을 실행합니다.
+JDK 17과 Node.js 22.13 이상을 사용합니다. 아래 명령은 저장소 루트에서 실행합니다. macOS에서 기본 Java가 다르면 먼저 `export JAVA_HOME="$(/usr/libexec/java_home -v 17)"`을 실행합니다.
 
 개발할 때는 터미널 두 개를 열고 실행합니다.
 
@@ -120,6 +121,22 @@ DUMM2_ERP_ENABLED=true DUMM2_DEMO_PASSWORD='로컬 비밀번호' ./gradlew bootR
 ```
 
 JAR 실행 후에는 [http://127.0.0.1:8080](http://127.0.0.1:8080)을 엽니다. 위 명령 기준 DB는 `backend/data/dumm2.mv.db`에 남습니다. 단독 실행의 H2도 시작할 때 Flyway가 V1부터 마이그레이션을 적용합니다. Flyway를 쓰기 전 버전에서 만든 `backend/data/`가 있으면 시작이 거부되므로, 지우고 다시 시작하면 초기 데이터가 새로 만들어집니다. [스키마 수업](docs/lessons/09-schema-migration.md)
+
+### 코드 규칙 검사
+
+변경을 올리기 전에 CI와 같은 검사를 돌립니다. 저장소 루트의 `package.json`에는 화면 빌드에 쓰는 패키지가 아니라 ESLint와 Prettier만 있습니다.
+
+```bash
+npm ci && npm ci --prefix frontend
+npm run format && npm run lint
+```
+
+```bash
+cd backend
+./gradlew spotlessApply test
+```
+
+`npm run format`과 `spotlessApply`는 파일을 직접 고칩니다. 검사만 하려면 `npm run format:check`와 `./gradlew spotlessCheck`를 씁니다. Java의 Error Prone은 컴파일할 때 돌고, 경고도 실패로 다룹니다. 편집기는 저장소 루트의 `.editorconfig`를 읽게 둡니다. [코드 규칙 수업](docs/lessons/11-code-style-and-static-analysis.md)
 
 ## Kubernetes 실습
 
@@ -197,6 +214,7 @@ PostgreSQL 데이터와 최근 7일 메트릭은 Docker 볼륨에 저장합니�
 | Nginx의 React 파일 제공과 API 프록시 | [Nginx 설정](nginx/default.conf.template) · [이미지 빌드](Dockerfile) · [실습](docs/lessons/06-nginx.md) |
 | Kubernetes 배포, 앱 준비 상태, PostgreSQL PVC | [Kustomize](deploy/k8s/kustomization.yaml) · [앱](deploy/k8s/app.yaml) · [DB](deploy/k8s/postgres.yaml) · [CI](.github/workflows/kubernetes.yml) |
 | GitOps 배포: 이미지 발행, 설정 저장소 커밋, Argo CD 동기화 | [release.sh](deploy/gitops/release.sh) → [lab 오버레이](deploy/gitops/lab/kustomization.yaml) → [Application](deploy/gitops/argocd/application.yaml) · [검증](deploy/gitops/smoke.sh) · [수업](docs/lessons/10-gitops-delivery.md) |
+| 코드 모양과 정적 분석 | [EditorConfig](.editorconfig) · [ESLint 설정](eslint.config.js) · [Prettier 설정](.prettierrc.json) · [Spotless·Error Prone](backend/build.gradle) · [CI 순서](.github/workflows/ci.yml) · [수업](docs/lessons/11-code-style-and-static-analysis.md) |
 | 첨부파일 저장과 다운로드 | [첨부 엔티티](backend/src/main/java/dev/moon5/dumm2/board/Attachment.java) · [첨부파일 통합 테스트](backend/src/test/java/dev/moon5/dumm2/board/BoardFlowTest.java) |
 | 공용 라우팅과 품목별 관리계획서 | [초기 데이터](backend/src/main/java/dev/moon5/dumm2/mes/MesSeed.java) · [관리계획서 규칙](backend/src/main/java/dev/moon5/dumm2/mes/ControlPlan.java) · [관리 항목과 특성 코드](backend/src/main/java/dev/moon5/dumm2/mes/ControlPoint.java) |
 | 스키마 변경과 기존 행 채우기 | [공통 마이그레이션](backend/src/main/resources/db/migration/) · [DB별 마이그레이션](backend/src/main/resources/db/vendor/) · [V7 백필과 롤백 테스트](backend/src/test/java/dev/moon5/dumm2/mes/PostgresProductionTest.java) · [수업](docs/lessons/09-schema-migration.md) |

@@ -63,6 +63,7 @@
 | ERP 발송 | 1초 간격으로 한 건씩. 연결·응답 제한 각 2초. 최대 3회(1초, 2초 뒤 재시도) 후 `FAILED` | [발송기](../backend/src/main/java/dev/moon5/dumm2/mes/ErpPublisher.java) · [Outbox](../backend/src/main/java/dev/moon5/dumm2/mes/ErpOutbox.java) · [런북](runbooks/erp-delivery-failed.md) |
 | 실적 이력 조회 | p95 300ms 미만, 실패율 1% 미만 (로컬 k6 기준) | [k6 시나리오](../performance/production-history.js) |
 | 첨부파일 | 글당 5개, 파일당 5MB | [게시판 서비스](../backend/src/main/java/dev/moon5/dumm2/board/PostService.java) |
+| 코드 규칙 (CI) | editorconfig-checker, ESLint(경고 0건), Prettier, Spotless, Error Prone(경고도 실패)을 모두 통과해야 CI가 성공한다. 테스트보다 먼저 돈다 | [CI 설정](../.github/workflows/ci.yml) · [코드 규칙 수업](lessons/11-code-style-and-static-analysis.md) |
 | 배포 (GitOps 실습) | 설정 저장소 커밋을 30초 안에 읽음. 새 Pod를 하나 더 띄운 뒤 기존 Pod를 내림(`maxSurge: 1`, `maxUnavailable: 0`). 4분 안에 준비되지 않으면 `Degraded` | [Application](../deploy/gitops/argocd/application.yaml) · [앱 매니페스트](../deploy/k8s/app.yaml) · [런북](runbooks/gitops-deploy-stuck.md) |
 
 ## 알려진 제약
@@ -78,5 +79,7 @@
 | ERP 생산오더를 작업자 로그인 세션으로 받는다 | 로그인한 사용자는 누구나 생산오더를 열 수 있다 | 시스템 간 인증은 mora 연동과 함께 바꾼다. [ERP 오더 수업](lessons/07-erp-order-intake.md#무엇을-언제-쓰나) |
 | 앱 복제본이 한 대다 | 로그인 세션이 앱 메모리에 있어 Pod가 바뀌면 다시 로그인한다 | 세션 저장소를 두기 전까지 수평 확장을 미뤘다 |
 | 첨부파일을 DB에 저장한다 | DB 백업 크기가 첨부에 따라 커진다 | 글당 25MB 상한으로 관리한다 |
-| 프론트 자동 테스트와 린트가 없다 | 화면 회귀는 수동으로 확인한다 | 백엔드 통합 테스트를 먼저 갖췄다 |
+| 프론트 자동 테스트가 없다 | 화면 회귀는 수동으로 확인한다. 린트와 정렬은 CI가 검사하지만 동작은 보지 않는다 | 백엔드 통합 테스트를 먼저 갖췄다. [로드맵 R-06](roadmap.md#운영-개선) |
+| main에 바로 push하고, CI 검사가 병합을 막지 않는다 | 정렬이 틀리거나 린트에 걸린 커밋도 main에 들어간 뒤에야 CI 실패 알림이 온다 | 한 사람이 쓰는 저장소다. 회사라면 PR과 필수 상태 검사로 막는다. [코드 규칙 수업](lessons/11-code-style-and-static-analysis.md#실습용으로-단순화한-부분) |
+| Error Prone을 JDK 17을 지원하는 마지막 판(2.42.0)에 고정했다 | 2.43부터 생긴 검사를 쓰지 못한다. google-java-format 최신판도 JDK 17에서 돌지 않는다 | 앱의 빌드·실행 JDK가 17이다. [로드맵 R-10](roadmap.md#운영-개선) |
 | 배포 이미지를 CI가 아니라 `release.sh`가 노트북에서 만들고, 배포 상태에 경보가 없다 | 배포가 `Degraded`여도 배포한 사람이 보지 않으면 모른다. 기존 Pod가 응답하므로 업무 영향은 없다 | 실습 클러스터가 노트북 안에 있다. [로드맵 R-08](roadmap.md#운영-개선) |
