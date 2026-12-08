@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { checkHealth, type HealthView } from "./health";
 
 const SERVER_LABEL: Record<HealthView["server"], string> = {
@@ -16,15 +16,16 @@ export function App() {
   // null이면 아직 확인 중이다.
   const [health, setHealth] = useState<HealthView | null>(null);
 
-  const refresh = useCallback(() => {
-    setHealth(null);
-    checkHealth().then(setHealth);
+  // 화면이 처음 뜰 때 한 번 확인한다. health가 처음부터 null이라 "확인 중…"은 이미 보인다.
+  // checkHealth는 실패해도 reject하지 않고 결과로 돌려주므로, 남는 Promise는 void로 버린다.
+  useEffect(() => {
+    void checkHealth().then(setHealth);
   }, []);
 
-  // 화면이 처음 뜰 때 한 번 확인한다.
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  function refresh() {
+    setHealth(null);
+    void checkHealth().then(setHealth);
+  }
 
   return (
     <main>

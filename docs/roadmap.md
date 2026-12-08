@@ -6,7 +6,7 @@ Dumm2 Factory의 공장 흐름(셀 → 모듈 → 팩 → 출하) 순서대로 �
 
 **핵심 경로**: 0-3 → 1-1 → 1-2 → 1-3 → 1-4 → 1-5 → 2-1 → 2-3 → 3-2 → 4-1 → 4-2. 공장 흐름(오더 → 셀 → 등급 → 모듈 → ERP 실적 → 리포트 → 조사 Agent)을 처음부터 끝까지 먼저 잇고, 나머지 단위는 그 위에 붙인다.
 
-현재 상태: **0-2까지 완료.** 다음은 0-3 자동 검사다. [공장 설정](factory.md)은 초안이며 단위를 만들면서 고친다.
+현재 상태: **0-3 자동 검사 진행 중.** [공장 설정](factory.md)은 초안이며 단위를 만들면서 고친다.
 
 ## 기술 결정
 
@@ -18,6 +18,8 @@ Dumm2 Factory의 공장 흐름(셀 → 모듈 → 팩 → 출하) 순서대로 �
 | 코드 형식 | Java는 Palantir Java Format, TypeScript는 Prettier | 형식은 도구가 정하고 리뷰는 내용만 본다. 0-2에서 Spotless로 붙이고 0-3 CI에서 검사한다. | 줄바꿈 규칙을 바꿀 수 없다. 형식이 틀리면 빌드가 실패한다. |
 | 빌드 스크립트 | Gradle Kotlin DSL (`build.gradle.kts`) | Gradle 8.2부터 새 프로젝트의 기본값이다. 타입이 있어 IDE 자동완성과 오류 표시가 정확하다. | 첫 빌드 때 스크립트 컴파일이 조금 느리다. 문법이 Kotlin이다. |
 | 프론트 배포 | 빌드한 정적 파일을 nginx가 서빙하고 `/api`, `/actuator`를 백엔드로 넘긴다. 개발 중에는 Vite 프록시. | 브라우저가 보는 출처가 하나라 CORS 설정이 필요 없다. 운영 구조와 비슷하다. | 컨테이너가 하나 더 있다. nginx 설정을 따로 관리한다. |
+| 정적 분석 | Java는 Error Prone, TypeScript는 ESLint(typescript-eslint, React Hooks 규칙), 모든 파일은 EditorConfig | 형식 검사로는 못 잡는 버그 패턴(잘못된 `equals`, 버린 Promise, Hook 의존 배열 누락)을 컴파일·린트 때 막는다. 코드가 작을 때 붙여야 고칠 위반이 적다. | Error Prone 경고도 컴파일 오류로 다루므로, 의도한 코드면 `@SuppressWarnings`와 이유를 남겨야 한다. 컴파일이 조금 느려진다. |
+| TypeScript 버전 | 6.0 | typescript-eslint가 TypeScript의 JS 컴파일러 API로 코드를 읽는데, 7.0(Go로 다시 쓴 버전)에는 그 API가 없다(7.0.2 패키지에서 확인). | 7.0의 빠른 타입 검사를 쓰지 못한다. 지금 규모에서는 차이가 작다. typescript-eslint가 7을 지원하면 올린다. |
 
 ## 0단계. 준비
 
@@ -25,7 +27,17 @@ Dumm2 Factory의 공장 흐름(셀 → 모듈 → 팩 → 출하) 순서대로 �
 |---|---|---|---|---|
 | 0-1 | 공장 설정 | 셀 형태, 공정, 용어, 샘플 숫자를 정한다. | 배터리 공정 기초 | 완료 |
 | 0-2 | 뼈대 | Spring Boot, React, PostgreSQL을 한 명령으로 띄우고 상태를 확인한다. | Docker Compose, Actuator health | 완료 |
-| 0-3 | 자동 검사 | 푸시하면 빌드와 테스트가 돈다. | GitHub Actions | 예정 |
+| 0-3 | 자동 검사 | 푸시하면 빌드와 테스트가 돈다. | GitHub Actions, ESLint, Error Prone, EditorConfig | 진행 중 |
+
+### 0-3 자동 검사
+
+- **업무 상황**: 깨진 코드가 main에 들어가면 그 위에 쌓는 다음 작업이 모두 흔들린다. 사람이 매번 로컬에서 확인하지 않아도 푸시와 PR마다 자동으로 막아야 한다.
+- **정상 흐름**: main에 푸시하거나 PR을 열면 GitHub Actions에서 세 작업이 동시에 돌고 모두 통과한다.
+  - 백엔드: Error Prone을 켠 컴파일, Testcontainers 테스트, Spotless 형식 검사(`./gradlew build`)
+  - 프론트: ESLint, Prettier 형식 검사, 테스트, 타입 검사와 빌드
+  - 공통: EditorConfig 규칙(줄 끝 LF, 파일 끝 줄바꿈, 줄 끝 공백 없음)
+- **실패 사례**: 테스트 실패, 형식 위반, ESLint 위반, Error Prone 경고, EditorConfig 위반 중 하나라도 있으면 해당 작업이 실패한다.
+- **완료 조건**: main이 통과 상태이고, 일부러 깨뜨린 PR이 실패하는 것을 확인했고, README에 같은 검사를 로컬에서 돌리는 명령이 있다.
 
 ## 1단계. 셀 공장 MES
 

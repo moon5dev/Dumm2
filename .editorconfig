@@ -1,0 +1,22 @@
+# 모든 파일의 공통 저장 규칙. https://editorconfig.org
+# IntelliJ와 VS Code(EditorConfig 확장)가 읽고, CI의 editorconfig-checker가 같은 규칙을 검사한다.
+# 들여쓰기와 줄 길이는 Spotless(Palantir Java Format)와 Prettier가 정하므로 checker는 검사하지 않는다.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.{java,kts,sql}]
+indent_size = 4
+max_line_length = 120
+
+[*.conf]
+indent_size = 4
+
+[*.bat]
+end_of_line = crlf

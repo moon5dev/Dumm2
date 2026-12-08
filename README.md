@@ -55,21 +55,29 @@ docker compose start db
 docker compose down
 ```
 
-## 테스트
+## 테스트와 검사
 
-백엔드 테스트는 Testcontainers로 실제 PostgreSQL을 띄우므로 Docker가 켜져 있어야 한다.
+main 푸시와 PR마다 GitHub Actions([CI](.github/workflows/ci.yaml))가 아래 검사를 모두 돌린다. 로컬에서도 같은 명령으로 확인한다.
 
-```bash
-cd backend && ./gradlew test
-```
+백엔드: Error Prone을 켠 컴파일, 테스트, Spotless 형식 검사. 테스트는 Testcontainers로 실제 PostgreSQL을 띄우므로 Docker가 켜져 있어야 한다.
 
 ```bash
-cd frontend && npm ci && npm test
+cd backend && ./gradlew build
 ```
 
-## 코드 형식
+프론트: ESLint, Prettier 형식 검사, 테스트, 타입 검사와 빌드.
 
-Java는 Palantir Java Format, TypeScript는 Prettier(큰따옴표, 세미콜론)를 쓴다. 형식이 틀리면 `./gradlew build`와 `npm run format:check`가 실패한다.
+```bash
+cd frontend && npm ci && npm run lint && npm run format:check && npm test && npm run build
+```
+
+모든 파일: [.editorconfig](.editorconfig) 규칙(줄 끝 LF, 파일 끝 줄바꿈, 줄 끝 공백 없음).
+
+```bash
+docker run --rm -v "$PWD:/check:ro" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/check mstruebing/editorconfig-checker:4.0.2
+```
+
+형식이 틀렸을 때 자동으로 고친다.
 
 ```bash
 cd backend && ./gradlew spotlessApply
