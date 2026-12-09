@@ -2,7 +2,7 @@
 
 가상의 전기차 배터리 회사 **Dumm2 Factory**의 제조 운영 시스템을 처음부터 다시 만드는 프로젝트다. 셀 조립부터 화성·에이징, 등급 판정, 모듈·팩 조립, 출하까지의 현장 작업 실행(MES)과, 그 데이터를 근거로 품질 문제를 조사하는 AI Agent를 작은 단위로 하나씩 만든다.
 
-**현재 상태: 뼈대.** 서버와 DB가 살아 있는지 보여 주는 화면까지 있다. 업무 기능은 아직 없다.
+**현재 상태: 생산오더 수신·저장·조회 API.** ERP가 보내는 생산오더(무엇을 언제까지 몇 개 만들라는 지시)를 MES의 PostgreSQL에 저장하고 API로 조회한다. 같은 오더가 여러 번 와도 한 건만 남는다. ERP 자체는 아직 없어서 curl로 전송을 대신한다. 생산오더 목록 화면과 생산 시작·완료, 실적 저장은 다음에 구현한다.
 
 | 문서 | 내용 |
 |---|---|
@@ -35,7 +35,35 @@ cp .env.example .env
 docker compose up --build
 ```
 
-http://localhost:3000 을 열면 `서버: 정상`, `DB: 정상`이 보인다.
+http://localhost:3000 을 열면 `서버: 정상`, `DB: 정상`이 보인다. 생산오더는 아래 API로 확인한다.
+
+### 생산오더 보내 보기
+
+ERP 대신 curl로 생산오더를 보낸다. 처음 보내면 `201`, 같은 오더를 다시 보내면 새로 만들지 않고 `200`이 온다. 저장된 오더는 GET 요청으로 조회한다.
+
+```bash
+curl -i -H 'Content-Type: application/json' -d '{"orderNo":"PO-2026-0001","productCode":"D2-P60","quantity":1200,"dueDate":"2027-01-15"}' http://localhost:3000/api/production-orders
+```
+
+저장된 오더 목록을 조회한다. `200`과 함께 오더 배열이 온다.
+
+```bash
+curl -i http://localhost:3000/api/production-orders
+```
+
+같은 오더번호로 수량만 바꿔 보내면 `409`가 오고, 처음 받은 오더는 그대로다.
+
+```bash
+curl -i -H 'Content-Type: application/json' -d '{"orderNo":"PO-2026-0001","productCode":"D2-P60","quantity":1500,"dueDate":"2027-01-15"}' http://localhost:3000/api/production-orders
+```
+
+등록되지 않은 제품 코드나 0 이하의 수량은 `400`이다. 등록된 제품은 `D2-P60`(셀), `D2-M12`(모듈), `D2-K96`(팩)이다.
+
+```bash
+curl -i -H 'Content-Type: application/json' -d '{"orderNo":"PO-2026-0002","productCode":"D2-X99","quantity":10,"dueDate":"2027-01-15"}' http://localhost:3000/api/production-orders
+```
+
+### 실패 화면 보기
 
 DB만 멈춰서 실패 화면을 본다. 화면에서 **다시 확인**을 누르면 `DB: 연결 안 됨`이 보인다.
 
