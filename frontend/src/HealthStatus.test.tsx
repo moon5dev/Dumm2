@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "./App";
+import { HealthStatus } from "./HealthStatus";
 
 function respondWith(response: Response | Error) {
   const fetchMock =
@@ -17,7 +17,7 @@ function json(status: number, body: unknown) {
   });
 }
 
-describe("App health status", () => {
+describe("HealthStatus", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -27,7 +27,7 @@ describe("App health status", () => {
       json(200, { status: "UP", components: { db: { status: "UP" } } }),
     );
 
-    render(<App />);
+    render(<HealthStatus />);
 
     expect(await screen.findByText("서버: 정상")).toBeInTheDocument();
     expect(screen.getByText("DB: 정상")).toBeInTheDocument();
@@ -38,7 +38,7 @@ describe("App health status", () => {
       json(503, { status: "DOWN", components: { db: { status: "DOWN" } } }),
     );
 
-    render(<App />);
+    render(<HealthStatus />);
 
     expect(await screen.findByText("서버: 정상")).toBeInTheDocument();
     expect(screen.getByText("DB: 연결 안 됨")).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe("App health status", () => {
   it("shows server as unreachable when the request fails", async () => {
     respondWith(new TypeError("Failed to fetch"));
 
-    render(<App />);
+    render(<HealthStatus />);
 
     expect(await screen.findByText("서버: 응답 없음")).toBeInTheDocument();
     expect(screen.getByText("DB: 알 수 없음")).toBeInTheDocument();
@@ -56,7 +56,7 @@ describe("App health status", () => {
   it("shows server as unreachable when the proxy returns a non-JSON 502", async () => {
     respondWith(new Response("<html>502 Bad Gateway</html>", { status: 502 }));
 
-    render(<App />);
+    render(<HealthStatus />);
 
     expect(await screen.findByText("서버: 응답 없음")).toBeInTheDocument();
     expect(screen.getByText("DB: 알 수 없음")).toBeInTheDocument();
@@ -70,7 +70,7 @@ describe("App health status", () => {
       vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))),
     );
 
-    render(<App />);
+    render(<HealthStatus />);
 
     expect(screen.getByText("확인 중…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "다시 확인" })).toBeDisabled();
