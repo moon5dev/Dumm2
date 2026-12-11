@@ -16,7 +16,7 @@
 | 폴더 | 내용 | 주소 |
 |---|---|---|
 | `backend/` | Java 25, Spring Boot 4.2, Gradle(Kotlin DSL) | http://localhost:8080 |
-| `frontend/` | React, TypeScript, Vite. Docker에서는 nginx가 서빙하고 `/api`, `/actuator`를 백엔드로 넘긴다. | http://localhost:3000 |
+| `frontend/` | React, TypeScript, Vite, Mantine, TanStack Query. Docker에서는 nginx가 서빙하고 `/api`, `/actuator`를 백엔드로 넘긴다. | http://localhost:3000 |
 | `compose.yaml` | PostgreSQL 19, 백엔드, 프론트를 한 번에 띄운다. | DB: `localhost:5432` |
 
 ## 실행

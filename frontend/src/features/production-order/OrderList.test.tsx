@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithTheme } from "../../test/render";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OrderList } from "./OrderList";
 
 function renderOrderList() {
   const queryClient = new QueryClient();
-  render(
+  renderWithTheme(
     <QueryClientProvider client={queryClient}>
       <OrderList />
     </QueryClientProvider>,

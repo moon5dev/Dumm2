@@ -1,0 +1,21 @@
+body {
+  background: #f4f7f8;
+  color: #172e39;
+}
+
+.app-header {
+  background: white;
+  border-bottom: 1px solid #dde5e7;
+}
+
+.orders-panel {
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.orders-panel th {
+  background: #ebf1f3;
+  color: #435863;
+  font-size: var(--mantine-font-size-sm);
+}

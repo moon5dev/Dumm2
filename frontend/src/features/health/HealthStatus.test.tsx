@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithTheme } from "../../test/render";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HealthStatus } from "./HealthStatus";
 
@@ -27,7 +28,7 @@ describe("HealthStatus", () => {
       json(200, { status: "UP", components: { db: { status: "UP" } } }),
     );
 
-    render(<HealthStatus />);
+    renderWithTheme(<HealthStatus />);
 
     expect(await screen.findByText("서버: 정상")).toBeInTheDocument();
     expect(screen.getByText("DB: 정상")).toBeInTheDocument();
@@ -38,7 +39,7 @@ describe("HealthStatus", () => {
       json(503, { status: "DOWN", components: { db: { status: "DOWN" } } }),
     );
 
-    render(<HealthStatus />);
+    renderWithTheme(<HealthStatus />);
 
     expect(await screen.findByText("서버: 정상")).toBeInTheDocument();
     expect(screen.getByText("DB: 연결 안 됨")).toBeInTheDocument();
@@ -47,7 +48,7 @@ describe("HealthStatus", () => {
   it("shows server as unreachable when the request fails", async () => {
     respondWith(new TypeError("Failed to fetch"));
 
-    render(<HealthStatus />);
+    renderWithTheme(<HealthStatus />);
 
     expect(await screen.findByText("서버: 응답 없음")).toBeInTheDocument();
     expect(screen.getByText("DB: 알 수 없음")).toBeInTheDocument();
@@ -56,7 +57,7 @@ describe("HealthStatus", () => {
   it("shows server as unreachable when the proxy returns a non-JSON 502", async () => {
     respondWith(new Response("<html>502 Bad Gateway</html>", { status: 502 }));
 
-    render(<HealthStatus />);
+    renderWithTheme(<HealthStatus />);
 
     expect(await screen.findByText("서버: 응답 없음")).toBeInTheDocument();
     expect(screen.getByText("DB: 알 수 없음")).toBeInTheDocument();
@@ -70,7 +71,7 @@ describe("HealthStatus", () => {
       vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))),
     );
 
-    render(<HealthStatus />);
+    renderWithTheme(<HealthStatus />);
 
     expect(screen.getByText("확인 중…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "다시 확인" })).toBeDisabled();
