@@ -99,4 +99,40 @@ class CellProcessApiTest {
         assertThat(packageCell(cellId, "A".repeat(61))).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(detail(cellId)).bodyJson().extractingPath("$.packagedAt").isNull();
     }
+
+    MvcTestResult seal(String id, String lot) {
+        return mvc.put()
+                .uri("/api/cells/{id}/sealing", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"electrolyteLot\":\"" + lot + "\"}")
+                .exchange();
+    }
+
+    @Test
+    void cannotSealBeforePackagingOrWithoutElectrolyte() {
+        assertThat(seal(cellId, "EL-A")).hasStatus(HttpStatus.CONFLICT);
+        assertThat(packageCell(cellId, "FILM-A")).hasStatusOk();
+        assertThat(seal(cellId, " ")).hasStatus(HttpStatus.BAD_REQUEST);
+        var json = assertThat(detail(cellId)).bodyJson();
+        json.extractingPath("$.electrolyteLot").isNull();
+        json.extractingPath("$.sealedAt").isNull();
+    }
+
+    @Test
+    void sealingKeepsBothLotsAndFirstCompletionTimes() throws Exception {
+        assertThat(packageCell(cellId, "FILM-A")).hasStatusOk();
+        var first = seal(cellId, " EL-A ");
+        assertThat(first).hasStatusOk();
+        var json = assertThat(first).bodyJson();
+        json.extractingPath("$.pouchFilmLot").isEqualTo("FILM-A");
+        json.extractingPath("$.packagedAt").isNotNull();
+        json.extractingPath("$.electrolyteLot").isEqualTo("EL-A");
+        json.extractingPath("$.sealedAt").isNotNull();
+
+        var expected = first.getResponse().getContentAsString();
+        assertThat(seal(cellId, "EL-A")).hasStatusOk().bodyJson().isStrictlyEqualTo(expected);
+        assertThat(seal(cellId, "EL-B")).hasStatus(HttpStatus.CONFLICT);
+        assertThat(packageCell(cellId, "FILM-A")).hasStatusOk();
+        assertThat(detail(cellId)).hasStatusOk().bodyJson().isStrictlyEqualTo(expected);
+    }
 }

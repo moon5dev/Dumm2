@@ -2,6 +2,7 @@ package dev.moon5.dumm2.cell;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import lombok.*;
 
@@ -22,10 +23,17 @@ class AssembledCell {
     private Instant assembledAt;
     private String pouchFilmLot;
     private Instant packagedAt;
+    private String electrolyteLot;
+    private Instant sealedAt;
 
     void recordPackaging(String lot) {
         pouchFilmLot = lot;
-        packagedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        packagedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    void recordSealing(String lot) {
+        electrolyteLot = lot;
+        sealedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     AssembledCell(AssembleCellRequest request, Stacker stacker) {

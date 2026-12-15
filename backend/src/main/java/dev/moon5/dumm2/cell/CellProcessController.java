@@ -24,4 +24,11 @@ class CellProcessController {
             @PathVariable String cellId, @Valid @RequestBody PackagingRequest request) {
         return service.recordPackaging(cellId, request.pouchFilmLot().strip());
     }
+
+    record SealingRequest(@NotBlank @Size(max = 60) String electrolyteLot) {}
+
+    @PutMapping("/sealing")
+    CellProcessService.Detail recordSealing(@PathVariable String cellId, @Valid @RequestBody SealingRequest request) {
+        return service.recordSealing(cellId, request.electrolyteLot().strip());
+    }
 }
