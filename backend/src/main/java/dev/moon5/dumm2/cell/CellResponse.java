@@ -12,7 +12,7 @@ record CellResponse(
         Instant assembledAt) {
     static CellResponse from(AssembledCell cell) {
         return new CellResponse(
-                "CELL-" + cell.getId(),
+                CellId.format(cell.getId()),
                 cell.getOrderNo(),
                 cell.getStackerCode(),
                 cell.getCathodeLot(),

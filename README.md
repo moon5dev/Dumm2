@@ -2,7 +2,7 @@
 
 가상의 전기차 배터리 회사 **Dumm2 Factory**의 제조 운영 시스템을 처음부터 다시 만드는 프로젝트다. 셀 조립부터 화성·에이징, 등급 판정, 모듈·팩 조립, 출하까지의 현장 작업 실행(MES)과, 그 데이터를 근거로 품질 문제를 조사하는 AI Agent를 작은 단위로 하나씩 만든다.
 
-**현재는 생산오더 수신부터 적층기 자재 교체와 셀별 이력 조회까지 실행할 수 있다.** curl로 ERP 생산오더를 보내면 MES가 오더를 저장한다. 작업자는 적층기에 자재를 장착하고 셀을 한 개씩 등록한다. 완성된 적층체마다 셀 ID가 생기고, 등록 당시의 자재 LOT가 함께 남는다.
+**현재는 생산오더 수신부터 적층과 포장 이력 조회까지 실행할 수 있다.** curl로 ERP 생산오더를 보내면 MES가 오더를 저장한다. 작업자는 적층기에 자재를 장착하고 셀을 한 개씩 등록한다. 완성된 적층체마다 셀 ID가 생기고, 등록 당시의 자재 LOT가 함께 남는다.
 
 | 문서 | 내용 |
 |---|---|
@@ -87,6 +87,19 @@ curl -i -H 'Content-Type: application/json' -d '{"orderNo":"PO-2026-0001","stack
 curl http://localhost:3000/api/stackers
 curl 'http://localhost:3000/api/cells?orderNo=PO-2026-0001'
 ```
+
+### 탭 용접과 포장이 끝난 셀에 필름 LOT 기록하기
+
+앞에서 받은 `cellId`를 `cell`에 넣는다. 상세 조회의 `stacking`에는 적층 때의 기록이 있고, 포장 전에는 `packagedAt`이 비어 있다.
+
+```bash
+cell=CELL-1
+curl "$api/cells/$cell"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"pouchFilmLot":"FILM-A"}' "$api/cells/$cell/packaging"
+curl "$api/cells/$cell"
+```
+
+`FILM-A`로 다시 보내도 `packagedAt`은 같다. `FILM-B`로 바꾸면 `409`가 오고 원래 필름 LOT가 남는다.
 
 ### 실패 화면 보기
 

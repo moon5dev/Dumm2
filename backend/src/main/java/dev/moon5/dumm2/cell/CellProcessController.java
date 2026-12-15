@@ -1,0 +1,27 @@
+package dev.moon5.dumm2.cell;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/cells/{cellId}")
+@RequiredArgsConstructor
+class CellProcessController {
+    private final CellProcessService service;
+
+    @GetMapping
+    CellProcessService.Detail detail(@PathVariable String cellId) {
+        return service.detail(cellId);
+    }
+
+    record PackagingRequest(@NotBlank @Size(max = 60) String pouchFilmLot) {}
+
+    @PutMapping("/packaging")
+    CellProcessService.Detail recordPackaging(
+            @PathVariable String cellId, @Valid @RequestBody PackagingRequest request) {
+        return service.recordPackaging(cellId, request.pouchFilmLot().strip());
+    }
+}

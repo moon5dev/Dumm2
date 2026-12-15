@@ -20,6 +20,13 @@ class AssembledCell {
     private String anodeLot;
     private String separatorLot;
     private Instant assembledAt;
+    private String pouchFilmLot;
+    private Instant packagedAt;
+
+    void recordPackaging(String lot) {
+        pouchFilmLot = lot;
+        packagedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+    }
 
     AssembledCell(AssembleCellRequest request, Stacker stacker) {
         orderNo = request.orderNo();
