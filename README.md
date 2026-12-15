@@ -2,7 +2,7 @@
 
 가상의 전기차 배터리 회사 **Dumm2 Factory**의 제조 운영 시스템을 처음부터 다시 만드는 프로젝트다. 셀 조립부터 화성·에이징, 등급 판정, 모듈·팩 조립, 출하까지의 현장 작업 실행(MES)과, 그 데이터를 근거로 품질 문제를 조사하는 AI Agent를 작은 단위로 하나씩 만든다.
 
-**현재는 생산오더 수신부터 적층·포장·1차 실링 이력 조회까지 실행할 수 있다.** curl로 ERP 생산오더를 보내면 MES가 오더를 저장한다. 작업자는 적층기에 자재를 장착하고 셀을 한 개씩 등록한다. 완성된 적층체마다 셀 ID가 생기고, 등록 당시의 자재 LOT가 함께 남는다.
+**현재 API로 생산오더 수신부터 트레이 적재까지 실행할 수 있다.** 적층 시 발급한 셀 ID 하나로 생산오더, 적층기, 전극·분리막·파우치 필름·전해액 LOT와 현재 트레이 위치를 조회한다. 아래 API 예제는 빈 DB를 기준으로 한다.
 
 | 문서 | 내용 |
 |---|---|
@@ -37,7 +37,11 @@ docker compose up --build
 
 http://localhost:3000 을 열면 `서버: 정상`, `DB: 정상`과 생산오더 목록이 보인다. 아직 받은 오더가 없으면 빈 목록 안내가 나온다.
 
+기존 개발 DB에서 Flyway 체크섬 오류가 난다면 제품 시드를 분리하기 전의 V1이 적용됐을 수 있다. 기존 데이터를 보존하려면 먼저 해당 Compose 프로젝트를 `docker compose down`으로 내리고 새 프로젝트 이름으로 `docker compose -p dumm2-demo up --build`를 실행한다. 새 프로젝트는 별도 볼륨을 사용한다.
+
 ### 생산오더 보내 보기
+
+서버가 뜨면 다른 터미널을 열고 아래 API 예제를 같은 터미널에서 순서대로 실행한다.
 
 ERP 대신 curl로 생산오더를 보낸다. 처음 보내면 `201`, 같은 오더를 다시 보내면 새로 만들지 않고 `200`이 온다. 화면에서 **새로고침**을 누르면 목록에 보인다.
 
@@ -109,6 +113,24 @@ curl "$api/cells/$cell"
 curl -i -X PUT -H 'Content-Type: application/json' -d '{"electrolyteLot":"EL-A"}' "$api/cells/$cell/sealing"
 curl "$api/cells/$cell"
 ```
+
+### 셀이 어느 트레이 몇 번 칸에 있을까?
+
+1차 실링한 셀을 `TRAY-01`의 7번 칸에 넣는다. `TRAY-01`과 `TRAY-02`는 각각 1번부터 24번까지 있다.
+
+```bash
+curl -i -X PUT -H 'Content-Type: application/json' -d "{\"cellId\":\"$cell\"}" "$api/trays/TRAY-01/slots/7"
+curl "$api/cells/$cell"
+curl "$api/trays/TRAY-01"
+```
+
+셀 상세의 `traySlot`과 트레이 목록의 `slotNo`가 7인 항목에서 같은 셀 ID와 적재 시각을 확인한다. 빈 칸의 `cellId`와 `loadedAt`은 `null`이다. 같은 셀을 8번 칸에 넣으려 하면 `409`가 오고 7번 칸에 그대로 남는다.
+
+```bash
+curl -i -X PUT -H 'Content-Type: application/json' -d "{\"cellId\":\"$cell\"}" "$api/trays/TRAY-01/slots/8"
+```
+
+코드를 읽을 때는 [적층 실적 등록](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)의 `assemble`에서 시작한다. 이어서 [셀 공정 처리](backend/src/main/java/dev/moon5/dumm2/cell/CellProcessService.java)의 `recordPackaging` → `recordSealing` → `loadIntoTray`를 따라간다. [통합 테스트](backend/src/test/java/dev/moon5/dumm2/cell/CellProcessApiTest.java)에서 두 셀이 한 칸을 요청할 때와 한 셀이 두 칸을 요청할 때 각각 어느 행이 겹치는지 비교해 본다.
 
 ### 실패 화면 보기
 

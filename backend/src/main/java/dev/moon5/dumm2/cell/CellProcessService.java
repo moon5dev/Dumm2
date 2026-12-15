@@ -1,6 +1,7 @@
 package dev.moon5.dumm2.cell;
 
 import java.time.Instant;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -11,23 +12,33 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 class CellProcessService {
     private final CellRepository cells;
+    private final TraySlotRepository slots;
 
     record Detail(
-            CellResponse stacking, String pouchFilmLot, Instant packagedAt, String electrolyteLot, Instant sealedAt) {
-        static Detail from(AssembledCell cell) {
-            return new Detail(
-                    CellResponse.from(cell),
-                    cell.getPouchFilmLot(),
-                    cell.getPackagedAt(),
-                    cell.getElectrolyteLot(),
-                    cell.getSealedAt());
-        }
+            CellResponse stacking,
+            String pouchFilmLot,
+            Instant packagedAt,
+            String electrolyteLot,
+            Instant sealedAt,
+            TraySlotResponse traySlot) {}
+
+    private Detail detailOf(AssembledCell cell) {
+        var location = cell.getSealedAt() == null
+                ? null
+                : slots.findByCellId(cell.getId()).map(TraySlotResponse::from).orElse(null);
+        return new Detail(
+                CellResponse.from(cell),
+                cell.getPouchFilmLot(),
+                cell.getPackagedAt(),
+                cell.getElectrolyteLot(),
+                cell.getSealedAt(),
+                location);
     }
 
     @Transactional(readOnly = true)
     public Detail detail(String cellId) {
         var cell = cells.findById(CellId.parse(cellId)).orElseThrow(this::unknownCell);
-        return Detail.from(cell);
+        return detailOf(cell);
     }
 
     @Transactional
@@ -38,7 +49,7 @@ class CellProcessService {
         } else if (!lot.equals(cell.getPouchFilmLot())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 기록한 파우치 필름 LOT와 다릅니다.");
         }
-        return Detail.from(cell);
+        return detailOf(cell);
     }
 
     @Transactional
@@ -52,7 +63,41 @@ class CellProcessService {
         } else if (!lot.equals(cell.getElectrolyteLot())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 기록한 전해액 LOT와 다릅니다.");
         }
-        return Detail.from(cell);
+        return detailOf(cell);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TraySlotResponse> traySlots(String trayCode) {
+        var tray = slots.findByTrayCodeOrderBySlotNo(trayCode);
+        if (tray.isEmpty()) {
+            throw unknownTray();
+        }
+        return tray.stream().map(TraySlotResponse::from).toList();
+    }
+
+    @Transactional
+    public TraySlotResponse loadIntoTray(String cellId, String trayCode, int slotNo) {
+        // 같은 셀의 중복 적재와 같은 칸의 이중 점유를 막기 위해 셀 → 칸 순서로 잠근다.
+        var cell = lockCell(cellId);
+        if (cell.getSealedAt() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "주액·1차 실링 실적을 먼저 등록하세요.");
+        }
+        var slot = slots.lockSlot(trayCode, slotNo).orElseThrow(this::unknownTray);
+        if (cell.getId().equals(slot.getCellId())) {
+            return TraySlotResponse.from(slot);
+        }
+        if (slot.getCellId() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 다른 셀이 있는 칸입니다.");
+        }
+        if (slots.findByCellId(cell.getId()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 다른 칸에 적재한 셀입니다.");
+        }
+        slot.load(cell.getId());
+        return TraySlotResponse.from(slot);
+    }
+
+    private ResponseStatusException unknownTray() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "트레이를 찾을 수 없습니다.");
     }
 
     private AssembledCell lockCell(String cellId) {
