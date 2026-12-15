@@ -2,7 +2,7 @@
 
 가상의 전기차 배터리 회사 **Dumm2 Factory**의 제조 운영 시스템을 처음부터 다시 만드는 프로젝트다. 셀 조립부터 화성·에이징, 등급 판정, 모듈·팩 조립, 출하까지의 현장 작업 실행(MES)과, 그 데이터를 근거로 품질 문제를 조사하는 AI Agent를 작은 단위로 하나씩 만든다.
 
-**현재 상태: 생산오더 수신·저장·조회.** ERP가 보내는 생산오더(무엇을 언제까지 몇 개 만들라는 지시)를 MES의 PostgreSQL에 저장하고 화면 목록으로 보여 준다. 같은 오더가 여러 번 와도 한 건만 남는다. ERP 자체는 아직 없어서 curl로 전송을 대신한다. 생산 시작·완료와 실적 저장은 아직 구현하지 않았다.
+**현재는 생산오더 수신부터 적층기 자재 교체와 셀별 이력 조회까지 실행할 수 있다.** curl로 ERP 생산오더를 보내면 MES가 오더를 저장한다. 작업자는 적층기에 자재를 장착하고 셀을 한 개씩 등록한다. 완성된 적층체마다 셀 ID가 생기고, 등록 당시의 자재 LOT가 함께 남는다.
 
 | 문서 | 내용 |
 |---|---|
@@ -61,6 +61,31 @@ curl -i -H 'Content-Type: application/json' -d '{"orderNo":"PO-2026-0001","produ
 
 ```bash
 curl -i -H 'Content-Type: application/json' -d '{"orderNo":"PO-2026-0002","productCode":"D2-X99","quantity":10,"dueDate":"2027-01-15"}' http://localhost:3000/api/production-orders
+```
+
+### 적층기로 셀 한 개 등록하기
+
+위 오더를 받은 뒤 빈 적층기에 자재를 장착한다. `revision`은 변경 직전의 값이다. 이미 장착한 설비에서는 첫 조회 결과를 기준으로 맞춘다. 같은 LOT를 다시 보내면 번호가 그대로다.
+
+```bash
+api=http://localhost:3000/api
+curl "$api/stackers/STK-01"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"slot":"CATHODE","lot":"POS-A","revision":0}' "$api/stackers/STK-01/materials"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"slot":"ANODE","lot":"NEG-A","revision":1}' "$api/stackers/STK-01/materials"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"slot":"SEPARATOR","lot":"SEP-A","revision":2}' "$api/stackers/STK-01/materials"
+```
+
+적층 완료 시 확인한 세 LOT를 보낸다. 첫 등록은 `201`, 같은 요청의 재전송은 `200`이며 두 응답의 `cellId`가 같다. 다음 셀은 새 UUID를 사용한다. 중간에 자재가 바뀌면 이전 LOT로 보낸 신규 등록은 `409`다.
+
+```bash
+curl -i -H 'Content-Type: application/json' -d '{"orderNo":"PO-2026-0001","stackerCode":"STK-01","requestId":"12345678-1234-4000-8000-000000000001","cathodeLot":"POS-A","anodeLot":"NEG-A","separatorLot":"SEP-A"}' "$api/cells"
+```
+
+현재 장착 상태와 셀별 투입 이력을 각각 조회할 수 있다.
+
+```bash
+curl http://localhost:3000/api/stackers
+curl 'http://localhost:3000/api/cells?orderNo=PO-2026-0001'
 ```
 
 ### 실패 화면 보기
