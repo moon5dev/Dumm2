@@ -22,7 +22,12 @@ class CellHistoryMigrationTest {
         var dataSource =
                 new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
         var jdbc = new JdbcTemplate(dataSource);
-        Flyway.configure().dataSource(dataSource).target("5").load().migrate();
+        // 최신 R__ 시드는 V7의 tray를 사용한다. 이전 버전은 당시 필요한 기준정보만 직접 준비한다.
+        var migrations = Flyway.configure().dataSource(dataSource).repeatableSqlMigrationPrefix("Fixture");
+        migrations.target("5").load().migrate();
+        jdbc.update("INSERT INTO product (code, name) VALUES ('D2-P60', '셀')");
+        jdbc.update("INSERT INTO stacker (code) VALUES ('STK-01'), ('STK-02')");
+        jdbc.update("INSERT INTO tray_slot (tray_code, slot_no) VALUES ('TRAY-02', 7)");
 
         jdbc.update("""
                 INSERT INTO production_order(order_no, product_code, quantity, due_date, received_at)
@@ -50,7 +55,7 @@ class CellHistoryMigrationTest {
                 FROM assembled_cell c LEFT JOIN tray_slot t ON t.cell_id = c.id ORDER BY c.id
                 """);
 
-        var flyway = Flyway.configure().dataSource(dataSource).target("6").load();
+        var flyway = migrations.target("6").load();
         flyway.migrate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         var after = jdbc.queryForList("""
@@ -82,5 +87,12 @@ class CellHistoryMigrationTest {
                 INSERT INTO packaging_result(history_id, pouch_film_lot)
                 SELECT id, 'F1' FROM cell_process_history WHERE cell_id = 1 AND process_code = 'STACKING'
                 """)).isInstanceOf(DataIntegrityViolationException.class);
+        Flyway.configure().dataSource(dataSource).target("7").load().migrate();
+        assertThat(jdbc.queryForObject("""
+                SELECT s.cell_id FROM tray_slot s JOIN tray t ON t.code = s.tray_code
+                WHERE t.code = 'TRAY-02' AND s.slot_no = 7
+                """, Long.class)).isEqualTo(3L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tray_slot", Integer.class))
+                .isEqualTo(48);
     }
 }

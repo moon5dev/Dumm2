@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 interface TraySlotRepository extends JpaRepository<TraySlot, Long> {
     List<TraySlot> findByTrayCodeOrderBySlotNo(String trayCode);
 
+    int countByTrayCodeAndCellIdIsNotNull(String trayCode);
+
     Optional<TraySlot> findByCellId(long cellId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

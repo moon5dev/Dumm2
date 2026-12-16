@@ -13,6 +13,8 @@ import org.springframework.web.server.ResponseStatusException;
 class CellProcessService {
     private final CellRepository cells;
     private final TraySlotRepository slots;
+    private final TrayRepository trays;
+    private final TrayPreAgingRepository preAgings;
 
     record Detail(
             CellResponse stacking,
@@ -91,14 +93,18 @@ class CellProcessService {
 
     @Transactional
     public TraySlotResponse loadIntoTray(String cellId, String trayCode, int slotNo) {
-        // 같은 셀의 중복 적재와 같은 칸의 이중 점유를 막기 위해 셀 → 칸 순서로 잠근다.
+        // 셀 → 트레이(공유) → 칸 순서로 잠근다. 프리에이징 시작은 트레이에 배타 잠금을 건다.
         var cell = lockCell(cellId);
         if (cell.sealing().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "주액·1차 실링 실적을 먼저 등록하세요.");
         }
-        var slot = slots.lockSlot(trayCode, slotNo).orElseThrow(this::unknownTray);
+        var tray = trays.lockForLoading(trayCode).orElseThrow(this::unknownTray);
+        var slot = slots.lockSlot(tray.getCode(), slotNo).orElseThrow(this::unknownTray);
         if (cell.getId().equals(slot.getCellId())) {
             return TraySlotResponse.from(slot);
+        }
+        if (preAgings.existsByTrayCode(trayCode)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "프리에이징을 시작한 트레이에는 추가 적재할 수 없습니다.");
         }
         if (slot.getCellId() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 다른 셀이 있는 칸입니다.");

@@ -20,6 +20,7 @@ services:
   backend:
     build: ./backend
     environment:
+      SPRING_PROFILES_ACTIVE: ${DUMM2_BACKEND_PROFILE:-default}
       DB_URL: jdbc:postgresql://db:5432/dumm2
       DB_USERNAME: ${DB_USERNAME:?.env에 DB_USERNAME이 없습니다}
       DB_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD가 없습니다}

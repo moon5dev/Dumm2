@@ -2,7 +2,7 @@
 
 가상의 전기차 배터리 회사 **Dumm2 Factory**의 제조 운영 시스템을 처음부터 다시 만드는 프로젝트다. 셀 조립부터 화성·에이징, 등급 판정, 모듈·팩 조립, 출하까지의 현장 작업 실행(MES)과, 그 데이터를 근거로 품질 문제를 조사하는 AI Agent를 작은 단위로 하나씩 만든다.
 
-**현재 API로 생산오더 수신부터 트레이 적재까지 실행할 수 있다.** 적층 시 발급한 셀 ID 하나로 생산오더, 적층기, 전극·분리막·파우치 필름·전해액 LOT와 현재 트레이 위치를 조회한다. 아래 API 예제는 빈 DB를 기준으로 한다.
+**현재 API로 생산오더 수신부터 트레이 프리에이징 완료까지 실행할 수 있다.** 적층 시 발급한 셀 ID 하나로 생산오더, 적층기, 전극·분리막·파우치 필름·전해액 LOT와 현재 트레이 위치를 조회한다. 아래 API 예제는 빈 DB를 기준으로 한다.
 
 | 문서 | 내용 |
 |---|---|
@@ -36,6 +36,8 @@ V5에서 올릴 때는 기존 백엔드 인스턴스를 먼저 중지한다. V6�
 ```bash
 docker compose up --build
 ```
+
+프리에이징까지 1분 대기로 시연하려면 처음부터 `DUMM2_BACKEND_PROFILE=demo docker compose up --build`로 실행한다. IntelliJ에서는 백엔드 실행 설정에 `SPRING_PROFILES_ACTIVE=demo`를 지정한다. 기본 대기 시간은 24시간이다. 이미 시작한 트레이는 프로필을 바꿔도 원래 기한을 유지하므로 데모는 별도 개발 DB에서 진행한다.
 
 http://localhost:3000 을 열면 `서버: 정상`, `DB: 정상`과 생산오더 목록이 보인다. 아직 받은 오더가 없으면 빈 목록 안내가 나온다.
 
@@ -149,6 +151,35 @@ curl "$api/trays/TRAY-01"
 ```bash
 curl -i -X PUT -H 'Content-Type: application/json' -d "{\"cellId\":\"$cell\"}" "$api/trays/TRAY-01/slots/8"
 ```
+
+### 트레이 프리에이징 시작·완료하기
+
+위에서 셀 한 개를 넣은 트레이로 진행한다. 실제 작업자는 트레이를 대기 구역으로 옮기면서 시작을 등록한다. 이때부터 빈 칸에도 다른 셀을 추가할 수 없다.
+
+```bash
+aging="$api/trays/TRAY-01/pre-aging"
+curl -i "$aging"
+curl -i -X PUT "$aging/start"
+curl -i -X PUT "$aging/complete"
+```
+
+최초 상태는 `NOT_STARTED`다. 시작하면 `IN_PROGRESS`와 시작 수량(`cellCountAtStart`), 시작 시각(`startedAt`), 완료 가능 시각(`readyAt`)을 받는다. 곧바로 완료하면 `409`가 온다. 같은 시작 요청을 다시 보내도 대기 시간이 초기화되지 않는다.
+
+`readyAt`에 도달하면 조회 결과가 `READY_TO_COMPLETE`가 된다. 이때 아래 명령으로 완료하면 `COMPLETED`와 최초 `completedAt`이 남는다. 다음 화성 설비 투입은 아직 구현 전이다.
+
+```bash
+curl -i "$aging"
+curl -i -X PUT "$aging/complete"
+curl -i "$aging"
+```
+
+[프리에이징 통합 테스트](backend/src/test/java/dev/moon5/dumm2/cell/TrayPreAgingApiTest.java)는 테스트용 시계로 24시간 직전과 정각을 검증한다. 대기하지 않고 테스트하려면 저장소 루트에서 실행한다.
+
+```bash
+cd backend && ./gradlew test --tests '*TrayPreAgingApiTest'
+```
+
+### 백엔드 코드 읽기
 
 코드를 읽을 때는 [적층 실적 등록](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)의 `assemble`에서 시작한다. 이어서 [셀 공정 처리](backend/src/main/java/dev/moon5/dumm2/cell/CellProcessService.java)의 `recordPackaging` → `recordSealing` → `loadIntoTray`를 따라간다. [통합 테스트](backend/src/test/java/dev/moon5/dumm2/cell/CellProcessApiTest.java)에서 두 셀이 한 칸을 요청할 때와 한 셀이 두 칸을 요청할 때 각각 어느 행이 겹치는지 비교해 본다.
 
