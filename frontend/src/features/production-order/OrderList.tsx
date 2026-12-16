@@ -11,6 +11,7 @@ import {
 } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
 import { fetchProductionOrders } from "./orders";
+import { CellAssembly } from "../cell-assembly/CellAssembly";
 
 // 수신 시각을 한국 시간으로 보여 준다. 예: 2026. 12. 8. 오후 9:02:24
 const receivedAtFormat = new Intl.DateTimeFormat("ko-KR", {
@@ -111,6 +112,7 @@ export function OrderList() {
           )}
         </Paper>
       )}
+      {data && <CellAssembly orders={data} />}
     </Stack>
   );
 }
