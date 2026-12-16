@@ -3,7 +3,6 @@ package dev.moon5.dumm2.cell;
 import dev.moon5.dumm2.order.ProductionOrderRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,40 +15,11 @@ class CellAssemblyService {
     private final CellRepository cells;
     private final StackerRepository stackers;
 
-    public List<Stacker> listStackers() {
-        return stackers.findAll(Sort.by("code"));
-    }
-
-    public Stacker currentStacker(String code) {
-        return stackers.findById(code).orElseThrow(this::unknownStacker);
-    }
-
-    private Stacker lockStacker(String code) {
-        return stackers.lockByCode(code).orElseThrow(this::unknownStacker);
-    }
-
-    private ResponseStatusException unknownStacker() {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "적층기를 찾을 수 없습니다.");
-    }
-
-    @Transactional
-    public Stacker mount(String code, Stacker.Slot slot, String lot, long revision) {
-        var stacker = lockStacker(code);
-        if (lot.equals(stacker.lotAt(slot))) {
-            return stacker;
-        }
-        if (revision != stacker.getRevision()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "장착 상태가 변경됐습니다. 현재 LOT를 확인하고 다시 시도하세요.");
-        }
-        stacker.mount(slot, lot);
-        return stacker;
-    }
-
     record Result(CellResponse cell, boolean created) {}
 
     @Transactional
     public Result assemble(AssembleCellRequest request) {
-        // 같은 오더의 남은 수량 확인과 셀 등록을 직렬화한다.
+        // 두 설비가 같은 오더의 마지막 한 개를 동시에 등록하지 못하도록 오더를 먼저 잠근다.
         var order = orders.lockByOrderNo(request.orderNo())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "생산오더를 찾을 수 없습니다."));
         if (!order.getProductCode().equals("D2-P60")) {
@@ -57,6 +27,7 @@ class CellAssemblyService {
         }
         var existing = cells.findByOrderNoAndRequestId(request.orderNo(), request.requestId());
         if (existing.isPresent()) {
+            // 롤 교체 후에도 같은 요청은 최초 등록 당시의 설비와 LOT로 확인한다.
             var stacking = existing.get().stacking();
             if (!request.stackerCode().equals(stacking.getStackerCode())
                     || !request.matches(stacking.getCathodeLot(), stacking.getAnodeLot(), stacking.getSeparatorLot())) {
@@ -67,8 +38,7 @@ class CellAssemblyService {
         if (cells.countByOrderNo(request.orderNo()) >= order.getQuantity()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "오더 지시 수량을 모두 등록했습니다.");
         }
-        // 재시도는 이전 셀의 LOT로 판정하고, 신규 등록만 설비의 현재 LOT와 대조한다.
-        var stacker = lockStacker(request.stackerCode());
+        var stacker = stackers.lockByCode(request.stackerCode()).orElseThrow(UnknownStackerException::new);
         if (!stacker.ready()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "양극 롤, 음극 롤, 분리막을 모두 장착하세요.");
         }

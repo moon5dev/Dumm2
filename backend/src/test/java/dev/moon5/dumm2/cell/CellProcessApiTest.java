@@ -33,6 +33,9 @@ class CellProcessApiTest {
     ProductionOrderService orders;
 
     @Autowired
+    StackerService stackers;
+
+    @Autowired
     CellAssemblyService assembly;
 
     @Autowired
@@ -46,12 +49,12 @@ class CellProcessApiTest {
     @BeforeEach
     void stackCell() {
         orders.receive(new ReceiveOrderRequest("PO-PROCESS", "D2-P60", 2, LocalDate.of(2027, 1, 1)));
-        var revision = assembly.currentStacker("STK-01").getRevision();
-        revision = assembly.mount("STK-01", Stacker.Slot.CATHODE, "POS-A", revision)
+        var revision = stackers.currentStacker("STK-01").getRevision();
+        revision = stackers.mount("STK-01", Stacker.Slot.CATHODE, "POS-A", revision)
                 .getRevision();
         revision =
-                assembly.mount("STK-01", Stacker.Slot.ANODE, "NEG-A", revision).getRevision();
-        assembly.mount("STK-01", Stacker.Slot.SEPARATOR, "SEP-A", revision);
+                stackers.mount("STK-01", Stacker.Slot.ANODE, "NEG-A", revision).getRevision();
+        stackers.mount("STK-01", Stacker.Slot.SEPARATOR, "SEP-A", revision);
         cellId = assemble();
     }
 

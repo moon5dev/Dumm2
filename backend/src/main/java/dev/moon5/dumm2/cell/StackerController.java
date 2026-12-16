@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/stackers")
 @RequiredArgsConstructor
 class StackerController {
-    private final CellAssemblyService service;
+    private final StackerService service;
 
     record MountRequest(
             @NotNull Stacker.Slot slot,

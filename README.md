@@ -98,6 +98,15 @@ curl http://localhost:3000/api/stackers
 curl 'http://localhost:3000/api/cells?orderNo=PO-2026-0001'
 ```
 
+자재를 바꿔도 이미 등록한 셀의 LOT가 유지되는 이유는 두 작업의 저장 대상을 보면 알 수 있다.
+
+| 화면 동작 | 서버 코드 | 저장되는 내용 |
+|---|---|---|
+| 장착·교체 | [StackerService.mount](backend/src/main/java/dev/moon5/dumm2/cell/StackerService.java) | `stacker`의 해당 자재 LOT와 변경 번호 |
+| 셀 1개 등록 | [CellAssemblyService.assemble](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java) | 새 셀과 공정 이력, 등록 당시 설비 코드와 세 LOT |
+
+장착 변경 번호가 지난 요청은 [설비 테스트](backend/src/test/java/dev/moon5/dumm2/cell/StackerApiTest.java)의 `acceptsRepeatOfSameLotButRejectsStaleReplacement`에서 확인한다. 롤을 교체한 뒤 같은 셀 등록 요청을 다시 보내는 경우는 [적층 테스트](backend/src/test/java/dev/moon5/dumm2/cell/CellAssemblyApiTest.java)의 `changingOneRollPreservesPreviousCellsAndReplaysTheOriginalRequest`에서 확인한다.
+
 ### 탭 용접과 포장이 끝난 셀에 필름 LOT 기록하기
 
 앞에서 받은 `cellId`를 `cell`에 넣는다. 상세 조회의 `stacking`에는 적층 때의 기록이 있고, 포장 전에는 `packagedAt`이 비어 있다.

@@ -32,6 +32,9 @@ class CellAssemblyApiTest {
     ProductionOrderService orders;
 
     @Autowired
+    StackerService stackers;
+
+    @Autowired
     CellRepository cells;
 
     @AfterEach
@@ -63,28 +66,14 @@ class CellAssemblyApiTest {
                 .exchange();
     }
 
-    MvcTestResult mount(String slot, String lot, int revision) {
-        return mountOn("STK-01", slot, lot, revision);
-    }
-
-    MvcTestResult mountOn(String code, String slot, String lot, int revision) {
-        return mvc.put()
-                .uri("/api/stackers/{code}/materials", code)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"slot":"%s","lot":"%s","revision":%d}
-                        """.formatted(slot, lot, revision))
-                .exchange();
-    }
-
     void loadStacker() {
         loadStacker("STK-01", "POS-A");
     }
 
     void loadStacker(String code, String cathode) {
-        assertThat(mountOn(code, "CATHODE", cathode, 0)).hasStatusOk();
-        assertThat(mountOn(code, "ANODE", "NEG-B", 1)).hasStatusOk();
-        assertThat(mountOn(code, "SEPARATOR", "SEP-C", 2)).hasStatusOk();
+        stackers.mount(code, Stacker.Slot.CATHODE, cathode, 0);
+        stackers.mount(code, Stacker.Slot.ANODE, "NEG-B", 1);
+        stackers.mount(code, Stacker.Slot.SEPARATOR, "SEP-C", 2);
     }
 
     @Test
@@ -95,12 +84,7 @@ class CellAssemblyApiTest {
         assertThat(submit(no, id, "SEP-C")).hasStatus(HttpStatus.CREATED);
         assertThat(submitOn("STK-02", no, UUID.randomUUID(), "POS-A", "SEP-C")).hasStatus(HttpStatus.CONFLICT);
         loadStacker("STK-02", "POS-B");
-        assertThat(mount("CATHODE", "POS-C", 3)).hasStatusOk();
-        var machines = mvc.get().uri("/api/stackers").exchange();
-        var states = assertThat(machines).bodyJson();
-        states.extractingPath("$[0].cathodeLot").isEqualTo("POS-C");
-        states.extractingPath("$[1].cathodeLot").isEqualTo("POS-B");
-        states.extractingPath("$[1].revision").isEqualTo(3);
+        stackers.mount("STK-01", Stacker.Slot.CATHODE, "POS-C", 3);
         assertThat(submitOn("STK-02", no, id, "POS-A", "SEP-C")).hasStatus(HttpStatus.CONFLICT);
         assertThat(submitOn("STK-02", no, UUID.randomUUID(), "POS-B", "SEP-C")).hasStatus(HttpStatus.CREATED);
         var result = mvc.get().uri("/api/cells").param("orderNo", no).exchange();
@@ -131,7 +115,6 @@ class CellAssemblyApiTest {
     void rejectsUnknownStackerInsteadOfUsingTheFirst() {
         loadStacker();
         var no = order("D2-P60", 1);
-        assertThat(mountOn("UNKNOWN", "CATHODE", "POS-X", 3)).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(submitOn("UNKNOWN", no, UUID.randomUUID(), "POS-A", "SEP-C")).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(cells.countByOrderNo(no)).isZero();
     }
@@ -142,13 +125,22 @@ class CellAssemblyApiTest {
         var no = order("D2-P60", 2);
         var id = UUID.randomUUID();
         assertThat(submit(no, id, "SEP-C")).hasStatus(HttpStatus.CREATED);
-        assertThat(mount("CATHODE", " POS-B ", 3)).hasStatusOk();
-        assertThat(mount("CATHODE", "POS-B", 3)).hasStatusOk();
-        assertThat(mount("CATHODE", "POS-X", 3)).hasStatus(HttpStatus.CONFLICT);
-        var current = mvc.get().uri("/api/stackers/STK-01").exchange();
-        assertThat(current).bodyJson().extractingPath("$.revision").isEqualTo(4);
-        assertThat(current).bodyJson().extractingPath("$.cathodeLot").isEqualTo("POS-B");
-        assertThat(submit(no, id, "SEP-C")).hasStatusOk();
+        var original = cells.findByOrderNoAndRequestId(no, id).orElseThrow();
+
+        var replacement = mvc.put()
+                .uri("/api/stackers/STK-01/materials")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"slot":"CATHODE","lot":"POS-B","revision":3}
+                        """)
+                .exchange();
+        assertThat(replacement).hasStatusOk();
+        assertThat(replacement).bodyJson().extractingPath("$.revision").isEqualTo(4);
+
+        var retry = submit(no, id, "SEP-C");
+        assertThat(retry).hasStatusOk();
+        assertThat(retry).bodyJson().extractingPath("$.cellId").isEqualTo("CELL-" + original.getId());
+        assertThat(retry).bodyJson().extractingPath("$.cathodeLot").isEqualTo("POS-A");
         assertThat(submit(no, UUID.randomUUID(), "SEP-C")).hasStatus(HttpStatus.CONFLICT);
         assertThat(submit(no, UUID.randomUUID(), "POS-B", "SEP-C")).hasStatus(HttpStatus.CREATED);
 
@@ -173,9 +165,8 @@ class CellAssemblyApiTest {
     @Test
     void cannotRegisterBeforeAllThreeMaterialsAreMounted() {
         var no = order("D2-P60", 1);
-        assertThat(mount("CATHODE", "POS-A", 0)).hasStatusOk();
-        assertThat(mount("ANODE", "NEG-B", 1)).hasStatusOk();
-        assertThat(mount("SEPARATOR", " ", 2)).hasStatus(HttpStatus.BAD_REQUEST);
+        stackers.mount("STK-01", Stacker.Slot.CATHODE, "POS-A", 0);
+        stackers.mount("STK-01", Stacker.Slot.ANODE, "NEG-B", 1);
         assertThat(submit(no, UUID.randomUUID(), "SEP-C")).hasStatus(HttpStatus.CONFLICT);
         assertThat(cells.countByOrderNo(no)).isZero();
     }

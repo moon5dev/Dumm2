@@ -48,6 +48,9 @@ class TrayPreAgingApiTest {
     ProductionOrderService orders;
 
     @Autowired
+    StackerService stackers;
+
+    @Autowired
     CellAssemblyService assembly;
 
     @Autowired
@@ -63,9 +66,9 @@ class TrayPreAgingApiTest {
     void prepareLine() {
         when(clock.instant()).thenReturn(START);
         orders.receive(new ReceiveOrderRequest("PO-PRE", "D2-P60", 3, LocalDate.of(2027, 1, 31)));
-        assembly.mount("STK-01", Stacker.Slot.CATHODE, "POS-A", 0);
-        assembly.mount("STK-01", Stacker.Slot.ANODE, "NEG-A", 1);
-        assembly.mount("STK-01", Stacker.Slot.SEPARATOR, "SEP-A", 2);
+        stackers.mount("STK-01", Stacker.Slot.CATHODE, "POS-A", 0);
+        stackers.mount("STK-01", Stacker.Slot.ANODE, "NEG-A", 1);
+        stackers.mount("STK-01", Stacker.Slot.SEPARATOR, "SEP-A", 2);
     }
 
     String sealedCell() {
