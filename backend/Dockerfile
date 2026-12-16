@@ -2,6 +2,8 @@
 FROM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 COPY gradlew settings.gradle.kts build.gradle.kts ./
+# 기존 Windows 체크아웃에는 .gitattributes 적용 전의 CRLF가 남을 수 있다.
+RUN sed -i 's/\r$//' gradlew && chmod +x gradlew
 COPY gradle gradle
 RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon dependencies > /dev/null
 COPY src src

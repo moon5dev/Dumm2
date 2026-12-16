@@ -33,6 +33,10 @@ Dumm2 Factory의 공장 흐름(셀 → 모듈 → 팩 → 출하) 순서대로 �
 | 0-2 | 뼈대 | Spring Boot, React, PostgreSQL을 한 명령으로 띄우고 상태를 확인한다. | Docker Compose, Actuator health | 완료 |
 | 0-3 | 자동 검사 | 푸시하면 빌드와 테스트가 돈다. | GitHub Actions, ESLint, Error Prone, EditorConfig | 완료 |
 
+### 0-2 Compose 빌드
+
+Windows에서 내려받은 프로젝트도 Linux 컨테이너에서 빌드할 수 있어야 한다. `gradlew`가 CRLF이면 파일 복사 후에도 첫 줄의 셸 경로 끝에 CR이 붙어 실행이 실패한다(`./gradlew: not found`, 종료 코드 127). 새 체크아웃은 Git에서 LF로 고정한다. 이미 작업 폴더에 남은 CRLF 파일은 이미지 안의 복사본만 정리하므로 빌드 단계가 하나 늘어난다. 완료 조건은 LF와 CRLF 두 복사본에서 모두 백엔드 이미지가 빌드되고 호스트 파일이 바뀌지 않는 것이다.
+
 ### 0-3 자동 검사
 
 - **업무 상황**: 깨진 코드가 main에 들어가면 그 위에 쌓는 다음 작업이 모두 흔들린다. 사람이 매번 로컬에서 확인하지 않아도 푸시와 PR마다 자동으로 막아야 한다.
