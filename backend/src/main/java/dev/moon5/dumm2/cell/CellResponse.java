@@ -10,14 +10,15 @@ record CellResponse(
         String anodeLot,
         String separatorLot,
         Instant assembledAt) {
-    static CellResponse from(AssembledCell cell) {
+    static CellResponse from(StackingResult result) {
+        var cell = result.getCell();
         return new CellResponse(
                 CellId.format(cell.getId()),
                 cell.getOrderNo(),
-                cell.getStackerCode(),
-                cell.getCathodeLot(),
-                cell.getAnodeLot(),
-                cell.getSeparatorLot(),
-                cell.getAssembledAt());
+                result.getStackerCode(),
+                result.getCathodeLot(),
+                result.getAnodeLot(),
+                result.getSeparatorLot(),
+                result.getCompletedAt());
     }
 }

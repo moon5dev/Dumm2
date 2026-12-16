@@ -152,10 +152,10 @@ class CellAssemblyApiTest {
         assertThat(submit(no, UUID.randomUUID(), "SEP-C")).hasStatus(HttpStatus.CONFLICT);
         assertThat(submit(no, UUID.randomUUID(), "POS-B", "SEP-C")).hasStatus(HttpStatus.CREATED);
 
-        var history = cells.findByOrderNoOrderByIdDesc(no);
-        assertThat(history).extracting(AssembledCell::getCathodeLot).containsExactly("POS-B", "POS-A");
-        assertThat(history).extracting(AssembledCell::getAnodeLot).containsOnly("NEG-B");
-        assertThat(history).extracting(AssembledCell::getSeparatorLot).containsOnly("SEP-C");
+        var history = cells.listStackingResults(no);
+        assertThat(history).extracting(StackingResult::getCathodeLot).containsExactly("POS-B", "POS-A");
+        assertThat(history).extracting(StackingResult::getAnodeLot).containsOnly("NEG-B");
+        assertThat(history).extracting(StackingResult::getSeparatorLot).containsOnly("SEP-C");
     }
 
     @Test

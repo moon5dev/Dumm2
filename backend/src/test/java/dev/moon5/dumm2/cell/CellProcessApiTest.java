@@ -143,6 +143,49 @@ class CellProcessApiTest {
         assertThat(detail(cellId)).hasStatusOk().bodyJson().isStrictlyEqualTo(expected);
     }
 
+    MvcTestResult history(String id) {
+        return mvc.get().uri("/api/cells/{id}/history", id).exchange();
+    }
+
+    @Test
+    void historyContainsOnlyCompletedStepsAndIgnoresRetries() throws Exception {
+        assertThat(history("CELL-9223372036854775807")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(history("CELL-0")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(seal(cellId, "EL-A")).hasStatus(HttpStatus.CONFLICT);
+        var initial = assertThat(history(cellId)).hasStatusOk().bodyJson();
+        initial.extractingPath("$").asArray().hasSize(1);
+        initial.extractingPath("$[0].processCode").isEqualTo("STACKING");
+        initial.extractingPath("$[0].completedAt").isNotNull();
+
+        finishAssembly(cellId);
+        var first = history(cellId);
+        var json = assertThat(first).hasStatusOk().bodyJson();
+        json.extractingPath("$[*].processCode").asArray().containsExactly("STACKING", "PACKAGING", "SEALING");
+        json.extractingPath("$[1].completedAt").isNotNull();
+        json.extractingPath("$[2].completedAt").isNotNull();
+
+        finishAssembly(cellId);
+        assertThat(packageCell(cellId, "FILM-B")).hasStatus(HttpStatus.CONFLICT);
+        assertThat(history(cellId))
+                .bodyJson()
+                .isStrictlyEqualTo(first.getResponse().getContentAsString());
+    }
+
+    @Test
+    void twoFilmLotsCompetingForOneCellLeaveOnePackagingResult() throws Exception {
+        race(() -> packageCell(cellId, "FILM-A"), () -> packageCell(cellId, "FILM-B"));
+        assertThat(history(cellId))
+                .bodyJson()
+                .extractingPath("$[*].processCode")
+                .asArray()
+                .containsExactly("STACKING", "PACKAGING");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM packaging_result r JOIN cell_process_history h ON h.id = r.history_id
+                WHERE h.cell_id = ?
+                """, Integer.class, CellId.parse(cellId)))
+                .isOne();
+    }
+
     MvcTestResult load(String id, String tray, int slot) {
         return mvc.put()
                 .uri("/api/trays/{tray}/slots/{slot}", tray, slot)

@@ -29,6 +29,8 @@
 cp .env.example .env
 ```
 
+V5에서 올릴 때는 기존 백엔드 인스턴스를 먼저 중지한다. V6은 기존 셀과 트레이 위치를 보존하면서 조립 실적을 별도 이력으로 옮긴다. 이전 백엔드는 새 스키마에서 동작하지 않는다. 보존할 데이터가 있다면 배포 전 백업을 준비한다. [이관 절차와 검증 방법](docs/roadmap.md#1-3b-셀별-조립-이력)을 참고한다.
+
 전체를 띄운다.
 
 ```bash
@@ -113,6 +115,24 @@ curl "$api/cells/$cell"
 curl -i -X PUT -H 'Content-Type: application/json' -d '{"electrolyteLot":"EL-A"}' "$api/cells/$cell/sealing"
 curl "$api/cells/$cell"
 ```
+
+### 이 셀은 어느 공정까지 마쳤을까?
+
+```bash
+curl "$api/cells/$cell/history"
+```
+
+적층 직후에는 `STACKING` 한 건만 보인다. 위 예제를 실링까지 진행했다면 다음처럼 세 건이 나온다. 시각은 예시다.
+
+```json
+[
+  {"processCode":"STACKING","completedAt":"2026-12-16T00:00:00Z"},
+  {"processCode":"PACKAGING","completedAt":"2026-12-16T00:10:00Z"},
+  {"processCode":"SEALING","completedAt":"2026-12-16T00:20:00Z"}
+]
+```
+
+같은 전해액 LOT로 실링 요청을 반복해도 마지막 완료 시각과 이력 건수는 그대로다. 자재 LOT와 설비는 `GET /api/cells/{cellId}`에서 확인한다.
 
 ### 셀이 어느 트레이 몇 번 칸에 있을까?
 

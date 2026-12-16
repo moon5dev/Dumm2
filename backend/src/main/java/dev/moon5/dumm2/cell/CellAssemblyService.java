@@ -57,12 +57,12 @@ class CellAssemblyService {
         }
         var existing = cells.findByOrderNoAndRequestId(request.orderNo(), request.requestId());
         if (existing.isPresent()) {
-            var cell = existing.get();
-            if (!request.stackerCode().equals(cell.getStackerCode())
-                    || !request.matches(cell.getCathodeLot(), cell.getAnodeLot(), cell.getSeparatorLot())) {
+            var stacking = existing.get().stacking();
+            if (!request.stackerCode().equals(stacking.getStackerCode())
+                    || !request.matches(stacking.getCathodeLot(), stacking.getAnodeLot(), stacking.getSeparatorLot())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 처리한 요청의 설비 또는 LOT와 다릅니다.");
             }
-            return new Result(CellResponse.from(cell), false);
+            return new Result(CellResponse.from(stacking), false);
         }
         if (cells.countByOrderNo(request.orderNo()) >= order.getQuantity()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "오더 지시 수량을 모두 등록했습니다.");
@@ -75,12 +75,13 @@ class CellAssemblyService {
         if (!request.matches(stacker.getCathodeLot(), stacker.getAnodeLot(), stacker.getSeparatorLot())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "자재가 교체됐습니다. 현재 LOT를 확인하고 다시 등록하세요.");
         }
-        return new Result(CellResponse.from(cells.save(new AssembledCell(request, stacker))), true);
+        var cell = cells.save(new Cell(request, stacker));
+        return new Result(CellResponse.from(cell.stacking()), true);
     }
 
     @Transactional(readOnly = true)
     public List<CellResponse> list(String orderNo) {
-        return cells.findByOrderNoOrderByIdDesc(orderNo).stream()
+        return cells.listStackingResults(orderNo).stream()
                 .map(CellResponse::from)
                 .toList();
     }

@@ -22,17 +22,29 @@ class CellProcessService {
             Instant sealedAt,
             TraySlotResponse traySlot) {}
 
-    private Detail detailOf(AssembledCell cell) {
-        var location = cell.getSealedAt() == null
+    private Detail detailOf(Cell cell) {
+        var packaging = cell.packaging();
+        var sealing = cell.sealing();
+        var location = sealing.isEmpty()
                 ? null
                 : slots.findByCellId(cell.getId()).map(TraySlotResponse::from).orElse(null);
         return new Detail(
-                CellResponse.from(cell),
-                cell.getPouchFilmLot(),
-                cell.getPackagedAt(),
-                cell.getElectrolyteLot(),
-                cell.getSealedAt(),
+                CellResponse.from(cell.stacking()),
+                packaging.map(PackagingResult::getPouchFilmLot).orElse(null),
+                packaging.map(PackagingResult::getCompletedAt).orElse(null),
+                sealing.map(SealingResult::getElectrolyteLot).orElse(null),
+                sealing.map(SealingResult::getCompletedAt).orElse(null),
                 location);
+    }
+
+    record Completion(CellProcessHistory.ProcessCode processCode, Instant completedAt) {}
+
+    @Transactional(readOnly = true)
+    public List<Completion> history(String cellId) {
+        var cell = cells.findById(CellId.parse(cellId)).orElseThrow(this::unknownCell);
+        return cell.history().stream()
+                .map(result -> new Completion(result.getProcessCode(), result.getCompletedAt()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -44,9 +56,10 @@ class CellProcessService {
     @Transactional
     public Detail recordPackaging(String cellId, String lot) {
         var cell = lockCell(cellId);
-        if (cell.getPackagedAt() == null) {
+        var existing = cell.packaging();
+        if (existing.isEmpty()) {
             cell.recordPackaging(lot);
-        } else if (!lot.equals(cell.getPouchFilmLot())) {
+        } else if (!lot.equals(existing.get().getPouchFilmLot())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 기록한 파우치 필름 LOT와 다릅니다.");
         }
         return detailOf(cell);
@@ -55,12 +68,13 @@ class CellProcessService {
     @Transactional
     public Detail recordSealing(String cellId, String lot) {
         var cell = lockCell(cellId);
-        if (cell.getPackagedAt() == null) {
+        if (cell.packaging().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "탭 용접·포장 실적을 먼저 등록하세요.");
         }
-        if (cell.getSealedAt() == null) {
+        var existing = cell.sealing();
+        if (existing.isEmpty()) {
             cell.recordSealing(lot);
-        } else if (!lot.equals(cell.getElectrolyteLot())) {
+        } else if (!lot.equals(existing.get().getElectrolyteLot())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 기록한 전해액 LOT와 다릅니다.");
         }
         return detailOf(cell);
@@ -79,7 +93,7 @@ class CellProcessService {
     public TraySlotResponse loadIntoTray(String cellId, String trayCode, int slotNo) {
         // 같은 셀의 중복 적재와 같은 칸의 이중 점유를 막기 위해 셀 → 칸 순서로 잠근다.
         var cell = lockCell(cellId);
-        if (cell.getSealedAt() == null) {
+        if (cell.sealing().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "주액·1차 실링 실적을 먼저 등록하세요.");
         }
         var slot = slots.lockSlot(trayCode, slotNo).orElseThrow(this::unknownTray);
@@ -100,7 +114,7 @@ class CellProcessService {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "트레이를 찾을 수 없습니다.");
     }
 
-    private AssembledCell lockCell(String cellId) {
+    private Cell lockCell(String cellId) {
         return cells.lockById(CellId.parse(cellId)).orElseThrow(this::unknownCell);
     }
 
