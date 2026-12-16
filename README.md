@@ -184,6 +184,12 @@ main 푸시와 PR마다 GitHub Actions([CI](.github/workflows/ci.yaml))가 아�
 cd backend && ./gradlew build
 ```
 
+테스트 실행 중 Hibernate SQL을 보려면 IntelliJ 테스트 실행 설정에 `SPRING_PROFILES_ACTIVE=sql`을 넣는다. 실제 바인딩 값도 필요하면 로컬 테스트에서만 `SQL_BIND_LOG_LEVEL=TRACE`를 추가한다. [SQL 로그 설정](backend/src/test/resources/application-sql.yaml)은 테스트 환경에서만 읽는다. 아래 명령은 저장소 루트에서 자재 교체 테스트 한 건을 다시 실행한다.
+
+```bash
+cd backend && SPRING_PROFILES_ACTIVE=sql ./gradlew test --tests '*CellAssemblyApiTest.changingOneRollPreservesPreviousCellsAndReplaysTheOriginalRequest' --rerun --info
+```
+
 프론트: ESLint, Prettier 형식 검사, 테스트, 타입 검사와 빌드.
 
 ```bash

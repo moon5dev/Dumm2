@@ -1,0 +1,12 @@
+# 로컬 테스트에서 SPRING_PROFILES_ACTIVE=sql로 활성화한다.
+spring:
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    org.hibernate.SQL: DEBUG
+    # 바인딩 값은 테스트 데이터가 그대로 노출되므로 필요할 때만 TRACE로 켠다.
+    org.hibernate.orm.jdbc.bind: ${SQL_BIND_LOG_LEVEL:OFF}
