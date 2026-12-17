@@ -17,42 +17,31 @@ CREATE TABLE cell (
 );
 
 -- 완료한 공정마다 한 행. 공정별 투입 자재는 아래 *_result 테이블에 둔다.
+-- 앞 공정을 마쳤는지는 서비스가 셀 행을 잠근 뒤 확인한다.
 CREATE TABLE cell_process_history (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     cell_id BIGINT NOT NULL REFERENCES cell (id) ON DELETE CASCADE,
     process_code VARCHAR(20) NOT NULL CHECK (process_code IN ('STACKING', 'PACKAGING', 'SEALING')),
     completed_at TIMESTAMPTZ NOT NULL,
-    UNIQUE (cell_id, process_code),
-    UNIQUE (id, process_code),
-    -- 앞 공정의 완료 이력이 있어야 다음 공정을 기록할 수 있다. 적층은 앞 공정이 없어 NULL이다.
-    previous_code VARCHAR(20) GENERATED ALWAYS AS (
-        CASE process_code WHEN 'PACKAGING' THEN 'STACKING' WHEN 'SEALING' THEN 'PACKAGING' END
-    ) STORED,
-    FOREIGN KEY (cell_id, previous_code) REFERENCES cell_process_history (cell_id, process_code)
+    UNIQUE (cell_id, process_code)
 );
 
--- 상세 실적은 같은 공정 코드의 이력에만 연결할 수 있다.
+-- 이력 한 행에 상세 한 행. history_id는 PK이면서 이력 행을 가리키는 외래 키다.
 -- 롤을 교체해도 생산 당시의 설비와 자재를 추적할 수 있도록 적층 시점 값을 남긴다.
 CREATE TABLE stacking_result (
-    history_id BIGINT PRIMARY KEY,
-    process_code VARCHAR(20) GENERATED ALWAYS AS ('STACKING') STORED,
+    history_id BIGINT PRIMARY KEY REFERENCES cell_process_history (id) ON DELETE CASCADE,
     stacker_code VARCHAR(20) NOT NULL REFERENCES stacker (code),
     cathode_lot VARCHAR(60) NOT NULL CHECK (trim(cathode_lot) <> ''),
     anode_lot VARCHAR(60) NOT NULL CHECK (trim(anode_lot) <> ''),
-    separator_lot VARCHAR(60) NOT NULL CHECK (trim(separator_lot) <> ''),
-    FOREIGN KEY (history_id, process_code) REFERENCES cell_process_history (id, process_code) ON DELETE CASCADE
+    separator_lot VARCHAR(60) NOT NULL CHECK (trim(separator_lot) <> '')
 );
 
 CREATE TABLE packaging_result (
-    history_id BIGINT PRIMARY KEY,
-    process_code VARCHAR(20) GENERATED ALWAYS AS ('PACKAGING') STORED,
-    pouch_film_lot VARCHAR(60) NOT NULL CHECK (trim(pouch_film_lot) <> ''),
-    FOREIGN KEY (history_id, process_code) REFERENCES cell_process_history (id, process_code) ON DELETE CASCADE
+    history_id BIGINT PRIMARY KEY REFERENCES cell_process_history (id) ON DELETE CASCADE,
+    pouch_film_lot VARCHAR(60) NOT NULL CHECK (trim(pouch_film_lot) <> '')
 );
 
 CREATE TABLE sealing_result (
-    history_id BIGINT PRIMARY KEY,
-    process_code VARCHAR(20) GENERATED ALWAYS AS ('SEALING') STORED,
-    electrolyte_lot VARCHAR(60) NOT NULL CHECK (trim(electrolyte_lot) <> ''),
-    FOREIGN KEY (history_id, process_code) REFERENCES cell_process_history (id, process_code) ON DELETE CASCADE
+    history_id BIGINT PRIMARY KEY REFERENCES cell_process_history (id) ON DELETE CASCADE,
+    electrolyte_lot VARCHAR(60) NOT NULL CHECK (trim(electrolyte_lot) <> '')
 );
