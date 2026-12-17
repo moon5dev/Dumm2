@@ -2,15 +2,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import type { ProductionOrder } from "../production-order/orders";
 import { renderWithTheme } from "../../test/render";
 import { CellAssembly } from "./CellAssembly";
 import type { Cell, Stacker } from "./cells";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const order = {
+const order: ProductionOrder = {
   orderNo: "PO-DEMO",
   productCode: "D2-P60",
+  productType: "CELL",
   quantity: 2,
   dueDate: "2027-01-01",
   receivedAt: "2026-12-01T00:00:00Z",
@@ -38,6 +40,23 @@ async function openAssembly() {
   await screen.findByText("적층기 STK-01");
   return user;
 }
+
+it("offers only cell orders for stacking", () => {
+  const moduleOrder: ProductionOrder = {
+    ...order,
+    orderNo: "PO-MODULE",
+    productCode: "D2-M12",
+    productType: "MODULE",
+  };
+  renderWithTheme(
+    <QueryClientProvider client={new QueryClient()}>
+      <CellAssembly orders={[moduleOrder]} />
+    </QueryClientProvider>,
+  );
+  expect(
+    screen.getByText("등록할 수 있는 셀 생산오더가 없습니다."),
+  ).toBeInTheDocument();
+});
 
 it("blocks incomplete loading and keeps the first cell's LOT after a roll change", async () => {
   let stacker: Stacker = { ...loaded, cathodeLot: null, revision: 2 };

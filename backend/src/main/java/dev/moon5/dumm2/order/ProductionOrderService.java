@@ -20,9 +20,8 @@ public class ProductionOrderService {
     // 중복 저장 실패 시 저장 트랜잭션의 롤백이 끝난 뒤 기존 오더를 재조회한다.
     // 전체를 @Transactional로 묶으면 실패한 트랜잭션에서 재조회하게 된다. 상위 트랜잭션에서도 호출하지 않는다.
     public ReceiveResult receive(ReceiveOrderRequest request) {
-        if (!products.existsById(request.productCode())) {
-            throw new UnknownProductException(request.productCode());
-        }
+        var product = products.findById(request.productCode())
+                .orElseThrow(() -> new UnknownProductException(request.productCode()));
 
         var existing = orders.findByOrderNo(request.orderNo());
         if (existing.isPresent()) {
@@ -30,7 +29,7 @@ public class ProductionOrderService {
         }
 
         try {
-            var saved = orders.saveAndFlush(ProductionOrder.receive(request, Instant.now()));
+            var saved = orders.saveAndFlush(ProductionOrder.receive(request, product, Instant.now()));
             return new ReceiveResult(saved, true);
         } catch (DataIntegrityViolationException e) {
             // 동시 수신으로 먼저 저장된 오더가 있으면 재전송으로 판단하고, 없으면 원래 예외를 전달한다.

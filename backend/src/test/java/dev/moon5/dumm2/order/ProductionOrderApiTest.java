@@ -51,6 +51,7 @@ class ProductionOrderApiTest {
         assertThat(list).hasStatusOk();
         assertThat(list).bodyJson().extractingPath("$[0].orderNo").isEqualTo("PO-1001");
         assertThat(list).bodyJson().extractingPath("$[0].productCode").isEqualTo("D2-P60");
+        assertThat(list).bodyJson().extractingPath("$[0].productType").isEqualTo("CELL");
         assertThat(list).bodyJson().extractingPath("$[0].quantity").isEqualTo(480);
         assertThat(list).bodyJson().extractingPath("$[0].dueDate").isEqualTo("2027-01-15");
     }

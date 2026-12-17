@@ -2,6 +2,7 @@
 export type ProductionOrder = {
   orderNo: string;
   productCode: string;
+  productType: "CELL" | "MODULE" | "PACK";
   quantity: number;
   dueDate: string; // "2027-01-15"
   receivedAt: string; // ISO 8601 시각(UTC)

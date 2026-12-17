@@ -17,7 +17,7 @@ import { fields, StackerPanel } from "./StackerPanel";
 
 export function CellAssembly({ orders }: { orders: ProductionOrder[] }) {
   const [orderNo, setOrderNo] = useState("");
-  const cellOrders = orders.filter((order) => order.productCode === "D2-P60");
+  const cellOrders = orders.filter((order) => order.productType === "CELL");
   return (
     <Paper component="section" p="lg" withBorder aria-labelledby="assembly">
       <Stack>

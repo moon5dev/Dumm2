@@ -1,6 +1,7 @@
 package dev.moon5.dumm2.cell;
 
 import dev.moon5.dumm2.order.ProductionOrderRepository;
+import dev.moon5.dumm2.product.ProductType;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,7 +23,7 @@ class CellAssemblyService {
         // 두 설비가 같은 오더의 마지막 한 개를 동시에 등록하지 못하도록 오더를 먼저 잠근다.
         var order = orders.lockByOrderNo(request.orderNo())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "생산오더를 찾을 수 없습니다."));
-        if (!order.getProductCode().equals("D2-P60")) {
+        if (order.getProduct().getType() != ProductType.CELL) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "셀 제품 오더만 조립할 수 있습니다.");
         }
         var existing = cells.findByOrderNoAndRequestId(request.orderNo(), request.requestId());

@@ -1,6 +1,8 @@
+-- type은 공정이 받을 수 있는 오더를 가른다. 예: 적층은 CELL 제품 오더만 받는다.
 CREATE TABLE product (
     code VARCHAR(20) PRIMARY KEY,
-    name VARCHAR(100) NOT NULL
+    name VARCHAR(100) NOT NULL,
+    type VARCHAR(10) NOT NULL CHECK (type IN ('CELL', 'MODULE', 'PACK'))
 );
 
 -- ERP가 내려보낸 생산오더.

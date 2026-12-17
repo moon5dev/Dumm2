@@ -1,6 +1,8 @@
 package dev.moon5.dumm2.product;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -16,4 +18,7 @@ public class Product {
     private String code;
 
     private String name;
+
+    @Enumerated(EnumType.STRING)
+    private ProductType type;
 }

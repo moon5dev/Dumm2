@@ -36,6 +36,7 @@ describe("OrderList", () => {
       {
         orderNo: "PO-1001",
         productCode: "D2-P60",
+        productType: "CELL",
         quantity: 1200,
         dueDate: "2027-01-15",
         receivedAt: "2026-12-08T12:02:24Z",
@@ -75,6 +76,7 @@ describe("OrderList", () => {
     const order = {
       orderNo: "PO-1001",
       productCode: "D2-P60",
+      productType: "CELL",
       quantity: 1200,
       dueDate: "2027-01-15",
       receivedAt: "2026-12-08T12:02:24Z",
