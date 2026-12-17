@@ -22,6 +22,7 @@ class StackerApiTest {
     @Autowired
     MockMvcTester mvc;
 
+    /** {@code revision}은 작업자 화면이 마지막으로 본 장착 상태다. */
     MvcTestResult mount(String code, String slot, String lot, long revision) {
         return mvc.put()
                 .uri("/api/stackers/{code}/materials", code)
@@ -32,14 +33,22 @@ class StackerApiTest {
                 .exchange();
     }
 
+    MvcTestResult current(String code) {
+        return mvc.get().uri("/api/stackers/{code}", code).exchange();
+    }
+
     @Test
     void listsStackersByCodeWithIndependentMaterialsAndRevisions() {
-        assertThat(mount("STK-02", "CATHODE", "POS-B", 0)).hasStatusOk();
-        assertThat(mount("STK-01", "CATHODE", "POS-A", 0)).hasStatusOk();
-        assertThat(mount("STK-01", "ANODE", "NEG-A", 1)).hasStatusOk();
-        assertThat(mount("STK-01", "SEPARATOR", "SEP-A", 2)).hasStatusOk();
+        // given
+        mount("STK-02", "CATHODE", "POS-B", 0);
+        mount("STK-01", "CATHODE", "POS-A", 0);
+        mount("STK-01", "ANODE", "NEG-A", 1);
+        mount("STK-01", "SEPARATOR", "SEP-A", 2);
 
+        // when
         var result = mvc.get().uri("/api/stackers").exchange();
+
+        // then
         assertThat(result).hasStatusOk();
         var states = assertThat(result).bodyJson();
         states.extractingPath("$[0].code").isEqualTo("STK-01");
@@ -55,31 +64,65 @@ class StackerApiTest {
     }
 
     @Test
-    void acceptsRepeatOfSameLotButRejectsStaleReplacement() {
-        assertThat(mount("STK-01", "CATHODE", "POS-A", 0)).hasStatusOk();
-        assertThat(mount("STK-01", "CATHODE", " POS-B ", 1)).hasStatusOk();
+    void replacingALotStoresTrimmedLotAndRaisesRevision() {
+        // given
+        mount("STK-01", "CATHODE", "POS-A", 0);
+
+        // when
+        var response = mount("STK-01", "CATHODE", " POS-B ", 1);
+
+        // then
+        assertThat(response).hasStatusOk();
+        var json = assertThat(response).bodyJson();
+        json.extractingPath("$.cathodeLot").isEqualTo("POS-B");
+        json.extractingPath("$.revision").isEqualTo(2);
+    }
+
+    @Test
+    void retryOfTheSameReplacementIsAccepted() {
+        // given: 응답을 못 받은 작업자 화면은 여전히 리비전 1을 들고 있다.
+        mount("STK-01", "CATHODE", "POS-A", 0);
+        mount("STK-01", "CATHODE", "POS-B", 1);
+
+        // when
         var retry = mount("STK-01", "CATHODE", "POS-B", 1);
+
+        // then
         assertThat(retry).hasStatusOk();
         assertThat(retry).bodyJson().extractingPath("$.revision").isEqualTo(2);
-        assertThat(mount("STK-01", "CATHODE", "POS-X", 1)).hasStatus(HttpStatus.CONFLICT);
+    }
 
-        var current = mvc.get().uri("/api/stackers/STK-01").exchange();
-        assertThat(current).hasStatusOk();
-        assertThat(current).bodyJson().extractingPath("$.cathodeLot").isEqualTo("POS-B");
-        assertThat(current).bodyJson().extractingPath("$.revision").isEqualTo(2);
+    @Test
+    void staleReplacementIsRejected() {
+        // given: 다른 작업자가 먼저 POS-B로 바꿨다.
+        mount("STK-01", "CATHODE", "POS-A", 0);
+        mount("STK-01", "CATHODE", "POS-B", 1);
+
+        // when
+        var response = mount("STK-01", "CATHODE", "POS-X", 1);
+
+        // then
+        assertThat(response).hasStatus(HttpStatus.CONFLICT);
+        var state = assertThat(current("STK-01")).hasStatusOk().bodyJson();
+        state.extractingPath("$.cathodeLot").isEqualTo("POS-B");
+        state.extractingPath("$.revision").isEqualTo(2);
     }
 
     @Test
     void rejectsBlankLotWithoutChangingRevision() {
-        assertThat(mount("STK-01", "SEPARATOR", " ", 0)).hasStatus(HttpStatus.BAD_REQUEST);
-        var current = mvc.get().uri("/api/stackers/STK-01").exchange();
-        assertThat(current).bodyJson().extractingPath("$.separatorLot").isNull();
-        assertThat(current).bodyJson().extractingPath("$.revision").isEqualTo(0);
+        // when
+        var response = mount("STK-01", "SEPARATOR", " ", 0);
+
+        // then
+        assertThat(response).hasStatus(HttpStatus.BAD_REQUEST);
+        var state = assertThat(current("STK-01")).bodyJson();
+        state.extractingPath("$.separatorLot").isNull();
+        state.extractingPath("$.revision").isEqualTo(0);
     }
 
     @Test
     void rejectsUnknownStackerForLookupAndMount() {
-        assertThat(mvc.get().uri("/api/stackers/UNKNOWN")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(current("UNKNOWN")).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(mount("UNKNOWN", "CATHODE", "POS-X", 0)).hasStatus(HttpStatus.NOT_FOUND);
     }
 }

@@ -105,7 +105,7 @@ curl 'http://localhost:3000/api/cells?orderNo=PO-2026-0001'
 | 장착·교체 | [StackerService.mount](backend/src/main/java/dev/moon5/dumm2/cell/StackerService.java) | `stacker`의 해당 자재 LOT와 변경 번호 |
 | 셀 1개 등록 | [CellAssemblyService.assemble](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java) | 새 셀과 공정 이력, 등록 당시 설비 코드와 세 LOT |
 
-장착 변경 번호가 지난 요청은 [설비 테스트](backend/src/test/java/dev/moon5/dumm2/cell/StackerApiTest.java)의 `acceptsRepeatOfSameLotButRejectsStaleReplacement`에서 확인한다. 롤을 교체한 뒤 같은 셀 등록 요청을 다시 보내는 경우는 [적층 테스트](backend/src/test/java/dev/moon5/dumm2/cell/CellAssemblyApiTest.java)의 `changingOneRollPreservesPreviousCellsAndReplaysTheOriginalRequest`에서 확인한다.
+장착 변경 번호가 지난 요청은 [설비 테스트](backend/src/test/java/dev/moon5/dumm2/cell/StackerApiTest.java)의 `staleReplacementIsRejected`에서 확인한다. 롤을 교체한 뒤 같은 셀 등록 요청을 다시 보내는 경우는 [적층 테스트](backend/src/test/java/dev/moon5/dumm2/cell/CellAssemblyApiTest.java)의 `retryAfterRollChangeReturnsTheOriginalMaterials`에서 확인한다.
 
 ### 탭 용접과 포장이 끝난 셀에 필름 LOT 기록하기
 
@@ -253,7 +253,7 @@ cd backend && ./gradlew build
 테스트 실행 중 Hibernate SQL을 보려면 IntelliJ 테스트 실행 설정에 `SPRING_PROFILES_ACTIVE=sql`을 넣는다. 실제 바인딩 값도 필요하면 로컬 테스트에서만 `SQL_BIND_LOG_LEVEL=TRACE`를 추가한다. [SQL 로그 설정](backend/src/test/resources/application-sql.yaml)은 테스트 환경에서만 읽는다. 아래 명령은 저장소 루트에서 자재 교체 테스트 한 건을 다시 실행한다.
 
 ```bash
-cd backend && SPRING_PROFILES_ACTIVE=sql ./gradlew test --tests '*CellAssemblyApiTest.changingOneRollPreservesPreviousCellsAndReplaysTheOriginalRequest' --rerun --info
+cd backend && SPRING_PROFILES_ACTIVE=sql ./gradlew test --tests '*CellAssemblyApiTest.retryAfterRollChangeReturnsTheOriginalMaterials' --rerun --info
 ```
 
 프론트: ESLint, Prettier 형식 검사, 테스트, 타입 검사와 빌드.
