@@ -28,7 +28,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-/** 적층을 마친 셀 하나로 시작해 포장, 실링, 트레이 적재, 이력 조회를 확인한다. */
+/** 적층을 마친 셀 하나로 시작해 포장, 실링, 이력 조회를 확인한다. 트레이 적재는 트레이 패키지에서 확인한다. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -86,7 +86,6 @@ class CellProcessApiTest {
 
     @AfterEach
     void cleanCells() {
-        jdbc.update("UPDATE tray_slot SET cell_id = NULL, loaded_at = NULL WHERE cell_id IS NOT NULL");
         cells.deleteAll();
     }
 
@@ -112,18 +111,6 @@ class CellProcessApiTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"electrolyteLot\":\"" + lot + "\"}")
                 .exchange();
-    }
-
-    MvcTestResult load(String id, String tray, int slot) {
-        return mvc.put()
-                .uri("/api/trays/{tray}/slots/{slot}", tray, slot)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"cellId\":\"" + id + "\"}")
-                .exchange();
-    }
-
-    MvcTestResult tray(String code) {
-        return mvc.get().uri("/api/trays/{code}", code).exchange();
     }
 
     void finishAssembly(String id) {
@@ -167,7 +154,6 @@ class CellProcessApiTest {
         void rejectsCellsThatWereNeverIssued() {
             assertThat(history(MISSING_CELL)).hasStatus(HttpStatus.NOT_FOUND);
             assertThat(packageCell(MISSING_CELL, "FILM-A")).hasStatus(HttpStatus.NOT_FOUND);
-            assertThat(load(MISSING_CELL, "TRAY-01", 1)).hasStatus(HttpStatus.NOT_FOUND);
         }
     }
 
@@ -378,148 +364,6 @@ class CellProcessApiTest {
 
             // then
             assertThat(history(cellId)).bodyJson().isStrictlyEqualTo(body(first));
-        }
-    }
-
-    @Nested
-    class TrayLoading {
-        @Test
-        void loadsSealedCellIntoSlot() {
-            // given
-            finishAssembly(cellId);
-            assertThat(detail(cellId)).bodyJson().extractingPath("$.traySlot").isNull();
-
-            // when
-            var response = load(cellId, "TRAY-01", 7);
-
-            // then
-            assertThat(response).hasStatusOk();
-            var json = assertThat(response).bodyJson();
-            json.extractingPath("$.trayCode").isEqualTo("TRAY-01");
-            json.extractingPath("$.slotNo").isEqualTo(7);
-            json.extractingPath("$.cellId").isEqualTo(cellId);
-            json.extractingPath("$.loadedAt").isNotNull();
-        }
-
-        @Test
-        void placementIsVisibleFromBothCellAndTray() {
-            // given
-            finishAssembly(cellId);
-
-            // when
-            load(cellId, "TRAY-01", 7);
-
-            // then
-            var location = assertThat(detail(cellId)).bodyJson();
-            location.extractingPath("$.traySlot.trayCode").isEqualTo("TRAY-01");
-            location.extractingPath("$.traySlot.slotNo").isEqualTo(7);
-            var slots = assertThat(tray("TRAY-01")).hasStatusOk().bodyJson();
-            slots.extractingPath("$").asArray().hasSize(24);
-            slots.extractingPath("$[0].cellId").isNull();
-            slots.extractingPath("$[6].cellId").isEqualTo(cellId);
-            slots.extractingPath("$[23].slotNo").isEqualTo(24);
-        }
-
-        @Test
-        void retryReturnsTheFirstPlacement() throws Exception {
-            // given
-            finishAssembly(cellId);
-            var first = load(cellId, "TRAY-01", 7);
-
-            // when
-            var retry = load(cellId, "TRAY-01", 7);
-
-            // then
-            assertThat(retry).hasStatusOk().bodyJson().isStrictlyEqualTo(body(first));
-        }
-
-        @Test
-        void loadedCellCannotMoveToAnotherSlot() {
-            // given
-            finishAssembly(cellId);
-            load(cellId, "TRAY-01", 7);
-
-            // when
-            var response = load(cellId, "TRAY-02", 7);
-
-            // then
-            assertThat(response).hasStatus(HttpStatus.CONFLICT);
-            assertThat(tray("TRAY-02")).bodyJson().extractingPath("$[6].cellId").isNull();
-        }
-
-        @Test
-        void rejectsUnsealedCell() {
-            // given: 포장만 했다.
-            packageCell(cellId, "FILM-A");
-
-            // when
-            var response = load(cellId, "TRAY-01", 1);
-
-            // then
-            assertThat(response).hasStatus(HttpStatus.CONFLICT);
-            assertThat(detail(cellId)).bodyJson().extractingPath("$.traySlot").isNull();
-        }
-
-        /** 트레이는 1~24번 칸이다. */
-        @ParameterizedTest
-        @ValueSource(ints = {0, 25})
-        void rejectsSlotOutsideTheTray(int slot) {
-            // given
-            finishAssembly(cellId);
-
-            // when
-            var response = load(cellId, "TRAY-01", slot);
-
-            // then
-            assertThat(response).hasStatus(HttpStatus.BAD_REQUEST);
-            assertThat(detail(cellId)).bodyJson().extractingPath("$.traySlot").isNull();
-        }
-
-        @Test
-        void rejectsUnknownTray() {
-            // given
-            finishAssembly(cellId);
-
-            // when
-            var response = load(cellId, "UNKNOWN", 1);
-
-            // then
-            assertThat(response).hasStatus(HttpStatus.NOT_FOUND);
-            assertThat(tray("UNKNOWN")).hasStatus(HttpStatus.NOT_FOUND);
-        }
-
-        @Test
-        void twoCellsCompetingForOneSlotLeaveOneOccupant() throws Exception {
-            // given
-            var other = assemble();
-            finishAssembly(cellId);
-            finishAssembly(other);
-
-            // when
-            race(() -> load(cellId, "TRAY-01", 24), () -> load(other, "TRAY-01", 24));
-
-            // then
-            var winner = jdbc.queryForObject(
-                    "SELECT cell_id FROM tray_slot WHERE tray_code = 'TRAY-01' AND slot_no = 24", Long.class);
-            assertThat(winner).isIn(CellId.parse(cellId), CellId.parse(other));
-            assertThat(tray("TRAY-01"))
-                    .bodyJson()
-                    .extractingPath("$[23].cellId")
-                    .isEqualTo(CellId.format(winner));
-        }
-
-        @Test
-        void oneCellCompetingForTwoSlotsOccupiesOnlyOne() throws Exception {
-            // given
-            finishAssembly(cellId);
-
-            // when
-            race(() -> load(cellId, "TRAY-01", 1), () -> load(cellId, "TRAY-02", 1));
-
-            // then
-            assertThat(jdbc.queryForObject(
-                            "SELECT count(*) FROM tray_slot WHERE cell_id = ?", Integer.class, CellId.parse(cellId)))
-                    .isOne();
         }
     }
 }

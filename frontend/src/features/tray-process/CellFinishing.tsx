@@ -15,6 +15,7 @@ import { formatTime } from "../../app/format";
 import {
   type CellDetail,
   fetchCell,
+  fetchCellSlot,
   recordPackaging,
   recordSealing,
 } from "./trays";
@@ -59,6 +60,11 @@ function CellSteps({ cellId }: { cellId: string }) {
   const detail = useQuery({
     queryKey: key,
     queryFn: () => fetchCell(cellId),
+    retry: false,
+  });
+  const location = useQuery({
+    queryKey: ["cell", cellId, "tray-slot"],
+    queryFn: () => fetchCellSlot(cellId),
     retry: false,
   });
   const [film, setFilm] = useState("");
@@ -140,10 +146,10 @@ function CellSteps({ cellId }: { cellId: string }) {
           <Table.Tr>
             <Table.Th>트레이 위치</Table.Th>
             <Table.Td>
-              {cell.traySlot
-                ? cell.traySlot.trayCode +
+              {location.data
+                ? location.data.trayCode +
                   " " +
-                  String(cell.traySlot.slotNo) +
+                  String(location.data.slotNo) +
                   "번 칸"
                 : "-"}
             </Table.Td>

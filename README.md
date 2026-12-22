@@ -4,7 +4,7 @@
 
 **화면에서 생산오더를 선택하고, 적층기에 자재를 장착하고, 셀을 등록한 뒤 포장·실링, 트레이 적재, 프리에이징, 화성기 투입·반출, 에이징까지 진행할 수 있다.** [오더 한 건을 보낸 뒤](#생산오더-보내-보기) [양극 롤 교체 전후의 셀을 비교해 보고](#양극-롤을-교체하면-이전-셀의-기록은-어떻게-될까) [그 셀을 에이징까지 진행해 본다](#화면에서-셀-하나를-에이징까지-진행하기).
 
-API로도 생산오더 수신부터 에이징 완료까지 실행할 수 있다. 적층 시 발급한 셀 ID 하나로 생산오더, 적층기, 전극·분리막·파우치 필름·전해액 LOT와 현재 트레이 위치를 조회한다. 아래 API 예제는 빈 DB를 기준으로 한다.
+API로도 생산오더 수신부터 에이징 완료까지 실행할 수 있다. 적층 시 발급한 셀 ID 하나로 생산오더, 적층기, 전극·분리막·파우치 필름·전해액 LOT를 조회하고, 같은 셀 ID로 현재 트레이 위치를 조회한다. 아래 API 예제는 빈 DB를 기준으로 한다.
 
 | 문서 | 내용 |
 |---|---|
@@ -155,11 +155,11 @@ curl "$api/cells/$cell/history"
 
 ```bash
 curl -i -X PUT -H 'Content-Type: application/json' -d "{\"cellId\":\"$cell\"}" "$api/trays/TRAY-01/slots/7"
-curl "$api/cells/$cell"
+curl "$api/cells/$cell/tray-slot"
 curl "$api/trays/TRAY-01"
 ```
 
-셀 상세의 `traySlot`과 트레이 목록의 `slotNo`가 7인 항목에서 같은 셀 ID와 적재 시각을 확인한다. 빈 칸의 `cellId`와 `loadedAt`은 `null`이다. 같은 셀을 8번 칸에 넣으려 하면 `409`가 오고 7번 칸에 그대로 남는다.
+셀 위치(`tray-slot`)와 트레이 목록의 `slotNo`가 7인 항목에서 같은 셀 ID와 적재 시각을 확인한다. 빈 칸의 `cellId`와 `loadedAt`은 `null`이다. 같은 셀을 8번 칸에 넣으려 하면 `409`가 오고 7번 칸에 그대로 남는다. 아직 담지 않은 셀의 위치를 조회하면 `404`가 온다. 셀 위치는 셀 상세가 아니라 트레이 API가 답한다. 셀 패키지는 다음 공정인 트레이를 모르고, 트레이 패키지만 셀을 안다.
 
 ```bash
 curl -i -X PUT -H 'Content-Type: application/json' -d "{\"cellId\":\"$cell\"}" "$api/trays/TRAY-01/slots/8"
@@ -186,7 +186,7 @@ curl -i -X PUT "$aging/complete"
 curl -i "$aging"
 ```
 
-[프리에이징 통합 테스트](backend/src/test/java/dev/moon5/dumm2/cell/TrayPreAgingApiTest.java)는 테스트용 시계로 24시간 직전과 정각을 검증한다. 대기하지 않고 테스트하려면 저장소 루트에서 실행한다.
+[프리에이징 통합 테스트](backend/src/test/java/dev/moon5/dumm2/tray/TrayPreAgingApiTest.java)는 테스트용 시계로 24시간 직전과 정각을 검증한다. 대기하지 않고 테스트하려면 저장소 루트에서 실행한다.
 
 ```bash
 cd backend && ./gradlew test --tests '*TrayPreAgingApiTest'
@@ -220,7 +220,7 @@ curl -i "$api/trays/TRAY-01/aging"
 curl -i -X PUT "$api/trays/TRAY-01/aging/complete"
 ```
 
-[화성 테스트](backend/src/test/java/dev/moon5/dumm2/cell/TrayFormationApiTest.java)는 두 트레이가 같은 칸에 동시에 들어오는 경우를, [에이징 테스트](backend/src/test/java/dev/moon5/dumm2/cell/TrayAgingApiTest.java)는 168시간 직전과 정각을 검증한다.
+[화성 테스트](backend/src/test/java/dev/moon5/dumm2/tray/TrayFormationApiTest.java)는 두 트레이가 같은 칸에 동시에 들어오는 경우를, [에이징 테스트](backend/src/test/java/dev/moon5/dumm2/tray/TrayAgingApiTest.java)는 168시간 직전과 정각을 검증한다.
 
 ```bash
 cd backend && ./gradlew test --tests '*TrayFormationApiTest' --tests '*TrayAgingApiTest'
@@ -228,7 +228,7 @@ cd backend && ./gradlew test --tests '*TrayFormationApiTest' --tests '*TrayAging
 
 ### 백엔드 코드 읽기
 
-코드를 읽을 때는 [적층 실적 등록](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)의 `assemble`에서 시작한다. 이어서 [셀 공정 처리](backend/src/main/java/dev/moon5/dumm2/cell/CellProcessService.java)의 `recordPackaging` → `recordSealing` → `loadIntoTray`를 따라간다. 트레이 단위 공정은 [프리에이징](backend/src/main/java/dev/moon5/dumm2/cell/TrayPreAgingService.java) → [화성](backend/src/main/java/dev/moon5/dumm2/cell/TrayFormationService.java) → [에이징](backend/src/main/java/dev/moon5/dumm2/cell/TrayAgingService.java) 순서로 읽는다. [통합 테스트](backend/src/test/java/dev/moon5/dumm2/cell/CellProcessApiTest.java)에서 두 셀이 한 칸을 요청할 때와 한 셀이 두 칸을 요청할 때 각각 어느 행이 겹치는지 비교해 본다.
+코드를 읽을 때는 [적층 실적 등록](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)의 `assemble`에서 시작한다. 이어서 [셀 공정 처리](backend/src/main/java/dev/moon5/dumm2/cell/CellProcessService.java)의 `recordPackaging` → `recordSealing`을 따라간다. 여기까지가 `cell` 패키지(조립)다. `tray` 패키지(활성화)는 [트레이 적재](backend/src/main/java/dev/moon5/dumm2/tray/TrayLoadingService.java)의 `loadIntoTray`에서 시작한다. 셀 패키지가 밖에 공개한 [실링 확인](backend/src/main/java/dev/moon5/dumm2/cell/SealedCells.java)만 불러 셀을 잠근다. 이어서 [프리에이징](backend/src/main/java/dev/moon5/dumm2/tray/TrayPreAgingService.java) → [화성](backend/src/main/java/dev/moon5/dumm2/tray/TrayFormationService.java) → [에이징](backend/src/main/java/dev/moon5/dumm2/tray/TrayAgingService.java) 순서로 읽는다. [적재 테스트](backend/src/test/java/dev/moon5/dumm2/tray/TrayLoadingApiTest.java)에서 두 셀이 한 칸을 요청할 때와 한 셀이 두 칸을 요청할 때 각각 어느 행이 겹치는지 비교해 본다.
 
 ### 양극 롤을 교체하면 이전 셀의 기록은 어떻게 될까?
 

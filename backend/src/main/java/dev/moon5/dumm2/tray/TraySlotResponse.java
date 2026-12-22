@@ -1,5 +1,6 @@
-package dev.moon5.dumm2.cell;
+package dev.moon5.dumm2.tray;
 
+import dev.moon5.dumm2.cell.CellId;
 import java.time.Instant;
 
 record TraySlotResponse(String trayCode, int slotNo, String cellId, Instant loadedAt) {

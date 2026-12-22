@@ -1,4 +1,4 @@
-package dev.moon5.dumm2.cell;
+package dev.moon5.dumm2.tray;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -9,23 +9,28 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/trays/{trayCode}")
 @RequiredArgsConstructor
 class TrayController {
-    private final CellProcessService service;
+    private final TrayLoadingService service;
 
-    @GetMapping
+    @GetMapping("/api/trays/{trayCode}")
     List<TraySlotResponse> slots(@PathVariable String trayCode) {
         return service.traySlots(trayCode);
     }
 
     record LoadRequest(@NotBlank String cellId) {}
 
-    @PutMapping("/slots/{slotNo}")
+    @PutMapping("/api/trays/{trayCode}/slots/{slotNo}")
     TraySlotResponse load(
             @PathVariable String trayCode,
             @PathVariable @Min(1) @Max(24) int slotNo,
             @Valid @RequestBody LoadRequest request) {
         return service.loadIntoTray(request.cellId(), trayCode, slotNo);
+    }
+
+    /** 셀이 지금 담긴 칸. 셀 패키지는 트레이를 모르므로 셀 위치는 트레이 쪽에서 답한다. */
+    @GetMapping("/api/cells/{cellId}/tray-slot")
+    TraySlotResponse slotOf(@PathVariable String cellId) {
+        return service.slotOf(cellId);
     }
 }

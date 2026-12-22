@@ -15,7 +15,6 @@ it("records packaging and then sealing for a scanned cell", async () => {
     packagedAt: null,
     electrolyteLot: null,
     sealedAt: null,
-    traySlot: null,
   };
   const requests: unknown[] = [];
   vi.stubGlobal(
@@ -23,6 +22,8 @@ it("records packaging and then sealing for a scanned cell", async () => {
     vi.fn((path: string, init?: RequestInit) => {
       if (path === "/api/cells/CELL-1" && !init?.method)
         return Response.json(cell);
+      if (path === "/api/cells/CELL-1/tray-slot")
+        return Response.json({ detail: "없음" }, { status: 404 });
       if (typeof init?.body !== "string") throw new Error("Expected JSON");
       const request = JSON.parse(init.body) as Record<string, string>;
       requests.push(request);
@@ -68,4 +69,39 @@ it("records packaging and then sealing for a scanned cell", async () => {
     { pouchFilmLot: "FILM-A" },
     { electrolyteLot: "EL-A" },
   ]);
+});
+
+it("shows the tray slot a sealed cell was loaded into", async () => {
+  const cell: CellDetail = {
+    stacking: { cellId: "CELL-7", orderNo: "PO-DEMO", stackerCode: "STK-01" },
+    pouchFilmLot: "FILM-A",
+    packagedAt: "2027-01-01T01:00:00Z",
+    electrolyteLot: "EL-A",
+    sealedAt: "2027-01-01T01:10:00Z",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      if (path === "/api/cells/CELL-7") return Response.json(cell);
+      if (path === "/api/cells/CELL-7/tray-slot")
+        return Response.json({
+          trayCode: "TRAY-01",
+          slotNo: 7,
+          cellId: "CELL-7",
+          loadedAt: "2027-01-01T01:20:00Z",
+        });
+      throw new Error("Unexpected request " + path);
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithTheme(
+    <QueryClientProvider client={new QueryClient()}>
+      <CellFinishing />
+    </QueryClientProvider>,
+  );
+
+  await user.type(screen.getByLabelText("셀 ID"), "CELL-7");
+  await user.click(screen.getByRole("button", { name: "셀 조회" }));
+
+  expect(await screen.findByText("TRAY-01 7번 칸")).toBeVisible();
 });

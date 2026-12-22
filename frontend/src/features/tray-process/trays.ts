@@ -1,5 +1,5 @@
 // 포장부터 에이징까지 트레이 공정 API의 응답 모양과 호출 함수.
-import { getJson, send } from "../../app/http";
+import { getJson, RequestError, send } from "../../app/http";
 
 const path = encodeURIComponent;
 
@@ -9,7 +9,6 @@ export type CellDetail = {
   packagedAt: string | null;
   electrolyteLot: string | null;
   sealedAt: string | null;
-  traySlot: { trayCode: string; slotNo: number } | null;
 };
 
 export function fetchCell(cellId: string) {
@@ -37,6 +36,19 @@ export type TraySlot = {
   cellId: string | null;
   loadedAt: string | null;
 };
+
+// 셀 위치는 트레이 API가 답한다. 아직 담지 않은 셀은 404이므로 null로 바꾼다.
+export async function fetchCellSlot(cellId: string) {
+  try {
+    return await getJson<TraySlot>(
+      "/api/cells/" + path(cellId) + "/tray-slot",
+      "트레이 위치를 불러오지 못했습니다.",
+    );
+  } catch (error) {
+    if (error instanceof RequestError && error.status === 404) return null;
+    throw error;
+  }
+}
 
 export function fetchSlots(trayCode: string) {
   return getJson<TraySlot[]>(

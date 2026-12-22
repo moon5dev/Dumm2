@@ -1,4 +1,4 @@
-package dev.moon5.dumm2.cell;
+package dev.moon5.dumm2.tray;
 
 import java.time.Clock;
 import java.time.Instant;

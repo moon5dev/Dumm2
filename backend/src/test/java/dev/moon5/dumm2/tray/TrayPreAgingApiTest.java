@@ -1,16 +1,14 @@
-package dev.moon5.dumm2.cell;
+package dev.moon5.dumm2.tray;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.context.jdbc.Sql.ExecutionPhase.AFTER_TEST_METHOD;
 
 import dev.moon5.dumm2.TestcontainersConfiguration;
-import dev.moon5.dumm2.order.ProductionOrderService;
-import dev.moon5.dumm2.order.ReceiveOrderRequest;
+import dev.moon5.dumm2.cell.CellFixture;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -19,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -32,13 +31,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-@Sql(
-        statements = {
-            "DELETE FROM tray_pre_aging",
-            "UPDATE tray_slot SET cell_id = NULL, loaded_at = NULL",
-            "DELETE FROM cell",
-            "UPDATE stacker SET revision = 0, cathode_lot = NULL, anode_lot = NULL, separator_lot = NULL"
-        })
+@Sql("/sql/reset-tray-process.sql")
+@Sql(scripts = "/sql/reset-tray-process.sql", executionPhase = AFTER_TEST_METHOD)
 class TrayPreAgingApiTest {
     static final Instant START = Instant.parse("2027-01-01T01:00:00Z");
     static final Instant READY = START.plus(Duration.ofHours(24));
@@ -48,16 +42,9 @@ class TrayPreAgingApiTest {
     MockMvcTester mvc;
 
     @Autowired
-    ProductionOrderService orders;
+    ApplicationContext context;
 
-    @Autowired
-    StackerService stackers;
-
-    @Autowired
-    CellAssemblyService assembly;
-
-    @Autowired
-    CellProcessService processing;
+    CellFixture cells;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -68,10 +55,7 @@ class TrayPreAgingApiTest {
     @BeforeEach
     void prepareLine() {
         now(START);
-        orders.receive(new ReceiveOrderRequest("PO-PRE", "D2-P60", 3, LocalDate.of(2027, 1, 31)));
-        stackers.mount("STK-01", Stacker.Slot.CATHODE, "POS-A", 0);
-        stackers.mount("STK-01", Stacker.Slot.ANODE, "NEG-A", 1);
-        stackers.mount("STK-01", Stacker.Slot.SEPARATOR, "SEP-A", 2);
+        cells = new CellFixture(context, "PO-PRE");
     }
 
     void now(Instant instant) {
@@ -79,13 +63,7 @@ class TrayPreAgingApiTest {
     }
 
     String sealedCell() {
-        var cellId = assembly.assemble(
-                        new AssembleCellRequest("PO-PRE", "STK-01", UUID.randomUUID(), "POS-A", "NEG-A", "SEP-A"))
-                .cell()
-                .cellId();
-        processing.recordPackaging(cellId, "FILM-A");
-        processing.recordSealing(cellId, "EL-A");
-        return cellId;
+        return cells.sealedCell();
     }
 
     MvcTestResult load(String id, String tray, int slot) {

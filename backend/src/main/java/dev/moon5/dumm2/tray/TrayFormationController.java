@@ -1,4 +1,4 @@
-package dev.moon5.dumm2.cell;
+package dev.moon5.dumm2.tray;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;

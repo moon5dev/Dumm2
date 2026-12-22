@@ -1,4 +1,4 @@
-package dev.moon5.dumm2.cell;
+package dev.moon5.dumm2.tray;
 
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
