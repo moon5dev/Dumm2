@@ -1,6 +1,8 @@
-import { Container, Group, Text } from "@mantine/core";
+import { Container, Group, Stack, Text } from "@mantine/core";
 import { HealthStatus } from "../features/health/HealthStatus";
 import { OrderList } from "../features/production-order/OrderList";
+import { CellFinishing } from "../features/tray-process/CellFinishing";
+import { TrayProcess } from "../features/tray-process/TrayProcess";
 import "./app.css";
 
 export function App() {
@@ -20,7 +22,11 @@ export function App() {
         </Container>
       </header>
       <Container component="main" size="lg" py="xl">
-        <OrderList />
+        <Stack gap="xl">
+          <OrderList />
+          <CellFinishing />
+          <TrayProcess />
+        </Stack>
       </Container>
     </>
   );

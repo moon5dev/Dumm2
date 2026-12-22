@@ -1,0 +1,5 @@
+# 로컬 시연용. 실시간으로 하루, 일주일을 기다리지 않고 공정을 끝까지 진행한다.
+dumm2:
+  minimum-wait:
+    pre-aging: 1m
+    aging: 2m

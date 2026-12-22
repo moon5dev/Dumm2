@@ -2,9 +2,9 @@
 
 가상의 전기차 배터리 회사 **Dumm2 Factory**의 제조 운영 시스템을 처음부터 다시 만드는 프로젝트다. 셀 조립부터 화성·에이징, 등급 판정, 모듈·팩 조립, 출하까지의 현장 작업 실행(MES)과, 그 데이터를 근거로 품질 문제를 조사하는 AI Agent를 작은 단위로 하나씩 만든다.
 
-**화면에서 생산오더를 선택하고, 적층기에 자재를 장착하고, 셀별 적층 실적을 등록·조회할 수 있다.** [오더 한 건을 보낸 뒤](#생산오더-보내-보기) [양극 롤 교체 전후의 셀을 비교해 본다](#양극-롤을-교체하면-이전-셀의-기록은-어떻게-될까).
+**화면에서 생산오더를 선택하고, 적층기에 자재를 장착하고, 셀을 등록한 뒤 포장·실링, 트레이 적재, 프리에이징, 화성기 투입·반출, 에이징까지 진행할 수 있다.** [오더 한 건을 보낸 뒤](#생산오더-보내-보기) [양극 롤 교체 전후의 셀을 비교해 보고](#양극-롤을-교체하면-이전-셀의-기록은-어떻게-될까) [그 셀을 에이징까지 진행해 본다](#화면에서-셀-하나를-에이징까지-진행하기).
 
-API로는 생산오더 수신부터 트레이 프리에이징 완료까지 실행할 수 있다. 적층 시 발급한 셀 ID 하나로 생산오더, 적층기, 전극·분리막·파우치 필름·전해액 LOT와 현재 트레이 위치를 조회한다. 아래 API 예제는 빈 DB를 기준으로 한다.
+API로도 생산오더 수신부터 에이징 완료까지 실행할 수 있다. 적층 시 발급한 셀 ID 하나로 생산오더, 적층기, 전극·분리막·파우치 필름·전해액 LOT와 현재 트레이 위치를 조회한다. 아래 API 예제는 빈 DB를 기준으로 한다.
 
 | 문서 | 내용 |
 |---|---|
@@ -37,7 +37,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-프리에이징까지 1분 대기로 시연하려면 처음부터 `DUMM2_BACKEND_PROFILE=demo docker compose up --build`로 실행한다. IntelliJ에서는 백엔드 실행 설정에 `SPRING_PROFILES_ACTIVE=demo`를 지정한다. 기본 대기 시간은 24시간이다. 이미 시작한 트레이는 프로필을 바꿔도 원래 기한을 유지하므로 데모는 별도 개발 DB에서 진행한다.
+프리에이징(기본 24시간)과 에이징(기본 168시간)을 각각 1분, 2분 대기로 시연하려면 처음부터 `DUMM2_BACKEND_PROFILE=demo docker compose up --build`로 실행한다. IntelliJ에서는 백엔드 실행 설정에 `SPRING_PROFILES_ACTIVE=demo`를 지정한다. 대기 시간은 [기본 설정](backend/src/main/resources/application.yaml)과 [demo 설정](backend/src/main/resources/application-demo.yaml)의 `dumm2.minimum-wait`에 있다. 이미 시작한 트레이는 설정을 바꿔도 원래 기한을 유지하므로 데모는 별도 개발 DB에서 진행한다.
 
 http://localhost:3000 을 열면 `서버: 정상`, `DB: 정상`과 생산오더 목록이 보인다. 아직 받은 오더가 없으면 빈 목록 안내가 나온다.
 
@@ -178,7 +178,7 @@ curl -i -X PUT "$aging/complete"
 
 최초 상태는 `NOT_STARTED`다. 시작하면 `IN_PROGRESS`와 시작 수량(`cellCountAtStart`), 시작 시각(`startedAt`), 완료 가능 시각(`readyAt`)을 받는다. 곧바로 완료하면 `409`가 온다. 같은 시작 요청을 다시 보내도 대기 시간이 초기화되지 않는다.
 
-`readyAt`에 도달하면 조회 결과가 `READY_TO_COMPLETE`가 된다. 이때 아래 명령으로 완료하면 `COMPLETED`와 최초 `completedAt`이 남는다. 다음 화성 설비 투입은 아직 구현 전이다.
+`readyAt`에 도달하면 조회 결과가 `READY_TO_COMPLETE`가 된다. 이때 아래 명령으로 완료하면 `COMPLETED`와 최초 `completedAt`이 남는다.
 
 ```bash
 curl -i "$aging"
@@ -192,9 +192,43 @@ curl -i "$aging"
 cd backend && ./gradlew test --tests '*TrayPreAgingApiTest'
 ```
 
+### 화성기에 넣고 빼기
+
+프리에이징을 완료한 트레이를 화성기 `FRM-01`의 3번 칸에 넣는다. 화성기는 `FRM-01`~`FRM-04`이고 칸은 1~8번이다. 화성기별 칸 현황에서 3번 칸에 `TRAY-01`이 보인다.
+
+```bash
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"machineCode":"FRM-01","positionNo":3}' "$api/trays/TRAY-01/formation/track-in"
+curl "$api/formation-machines"
+```
+
+프리에이징을 마치지 않은 트레이, 다른 트레이가 있는 칸, 이미 투입한 트레이를 다른 칸에 넣으려 하면 `409`다. 같은 칸으로 다시 보내면 최초 투입 시각을 돌려준다.
+
+충전이 끝나면 반출한다. 상태가 `TRACKED_OUT`이 되고 3번 칸은 다시 비지만, 이 트레이가 3번 칸에 있었다는 기록은 남는다.
+
+```bash
+curl -i -X PUT "$api/trays/TRAY-01/formation/track-out"
+curl "$api/trays/TRAY-01/formation"
+```
+
+### 에이징 168시간 채우기
+
+반출한 트레이로 에이징을 시작한다. 프리에이징과 같은 방식으로 `readyAt`(시작 + 168시간) 전에는 완료할 수 없다. 화성기에서 반출하기 전에 시작하면 `409`다.
+
+```bash
+curl -i -X PUT "$api/trays/TRAY-01/aging/start"
+curl -i "$api/trays/TRAY-01/aging"
+curl -i -X PUT "$api/trays/TRAY-01/aging/complete"
+```
+
+[화성 테스트](backend/src/test/java/dev/moon5/dumm2/cell/TrayFormationApiTest.java)는 두 트레이가 같은 칸에 동시에 들어오는 경우를, [에이징 테스트](backend/src/test/java/dev/moon5/dumm2/cell/TrayAgingApiTest.java)는 168시간 직전과 정각을 검증한다.
+
+```bash
+cd backend && ./gradlew test --tests '*TrayFormationApiTest' --tests '*TrayAgingApiTest'
+```
+
 ### 백엔드 코드 읽기
 
-코드를 읽을 때는 [적층 실적 등록](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)의 `assemble`에서 시작한다. 이어서 [셀 공정 처리](backend/src/main/java/dev/moon5/dumm2/cell/CellProcessService.java)의 `recordPackaging` → `recordSealing` → `loadIntoTray`를 따라간다. [통합 테스트](backend/src/test/java/dev/moon5/dumm2/cell/CellProcessApiTest.java)에서 두 셀이 한 칸을 요청할 때와 한 셀이 두 칸을 요청할 때 각각 어느 행이 겹치는지 비교해 본다.
+코드를 읽을 때는 [적층 실적 등록](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)의 `assemble`에서 시작한다. 이어서 [셀 공정 처리](backend/src/main/java/dev/moon5/dumm2/cell/CellProcessService.java)의 `recordPackaging` → `recordSealing` → `loadIntoTray`를 따라간다. 트레이 단위 공정은 [프리에이징](backend/src/main/java/dev/moon5/dumm2/cell/TrayPreAgingService.java) → [화성](backend/src/main/java/dev/moon5/dumm2/cell/TrayFormationService.java) → [에이징](backend/src/main/java/dev/moon5/dumm2/cell/TrayAgingService.java) 순서로 읽는다. [통합 테스트](backend/src/test/java/dev/moon5/dumm2/cell/CellProcessApiTest.java)에서 두 셀이 한 칸을 요청할 때와 한 셀이 두 칸을 요청할 때 각각 어느 행이 겹치는지 비교해 본다.
 
 ### 양극 롤을 교체하면 이전 셀의 기록은 어떻게 될까?
 
@@ -213,6 +247,18 @@ cd backend && ./gradlew test --tests '*TrayPreAgingApiTest'
 ### 같은 오더를 두 적층기가 나눠 처리하기
 
 같은 오더에서 **작업 적층기**를 `STK-02`로 바꾼다. 처음에는 세 자리가 모두 미장착이다. 양극 `POS-C`, 음극 `NEG-B`, 분리막 `SEP-B`를 장착하고 한 개를 등록한다. 다시 `STK-01`을 선택하면 양극 `POS-B`가 남아 있다. **셀 등록 이력**에는 두 적층기에서 만든 셀이 모두 보인다. 빈 오더에서 위 순서대로 진행했다면 1호기 두 개, 2호기 한 개로 총 세 개다.
+
+### 화면에서 셀 하나를 에이징까지 진행하기
+
+demo 프로필로 띄우면 기다리는 시간이 3분이면 된다. 위에서 등록한 셀 ID(예: `CELL-1`)로 진행한다.
+
+1. **포장·실링**에 셀 ID를 넣고 **셀 조회**를 누른다. 파우치 필름 `FILM-A`로 **포장 등록**, 전해액 `EL-A`로 **실링 등록**을 차례로 누른다. 포장 전에는 실링 버튼이 잠겨 있다.
+2. **트레이 공정**에서 `TRAY-01`을 고르고 셀 ID와 빈 칸을 골라 **트레이에 담기**를 누른다. 24칸 중 담은 칸에 셀 ID가 보인다.
+3. **프리에이징 시작**을 누른다. 이때부터 셀을 더 담을 수 없다. 완료 가능 시각이 지나면 상태가 **완료 가능**으로 바뀌고 **프리에이징 완료**를 누를 수 있다.
+4. **화성**에서 화성기와 빈 칸을 골라 **화성기 투입**, 이어서 **화성기 반출**을 누른다.
+5. **에이징 시작**을 누르고, 완료 가능 시각이 지나면 **에이징 완료**를 누른다.
+
+대기 중인 단계는 10초마다 상태를 다시 읽는다. 순서를 건너뛰면 버튼이 잠겨 있고, 서버가 거절하면 그 이유가 화면 아래에 보인다.
 
 ### 셀 등록 결과가 불확실할 때
 

@@ -12,7 +12,8 @@ import {
 } from "@mantine/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { mountMaterial, RequestError, type Stacker } from "./cells";
+import { RequestError } from "../../app/http";
+import { mountMaterial, type Stacker } from "./cells";
 
 export const fields = [
   ["cathodeLot", "양극 롤 LOT", "CATHODE"],

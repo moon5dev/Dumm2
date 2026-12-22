@@ -22,6 +22,12 @@ spring:
       # 오류 응답을 RFC 9457 형식(type, title, status, detail)으로 통일한다.
       enabled: true
 
+dumm2:
+  minimum-wait:
+    # 공장 설정(docs/factory.md)의 시간 인터락. demo 프로필은 application-demo.yaml에서 줄인다.
+    pre-aging: 24h
+    aging: 168h
+
 management:
   endpoints:
     web:

@@ -1,11 +1,9 @@
 package dev.moon5.dumm2.cell;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +16,7 @@ class TrayPreAgingService {
     private final TraySlotRepository slots;
     private final TrayPreAgingRepository runs;
     private final Clock clock;
-    private final Environment environment;
+    private final MinimumWaits minimumWaits;
 
     enum Status {
         NOT_STARTED,
@@ -75,8 +73,7 @@ class TrayPreAgingService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "빈 트레이는 프리에이징을 시작할 수 없습니다.");
         }
         var startedAt = now();
-        var minimumWait = environment.matchesProfiles("demo") ? Duration.ofMinutes(1) : Duration.ofHours(24);
-        var run = runs.save(new TrayPreAging(code, count, startedAt, minimumWait));
+        var run = runs.save(new TrayPreAging(code, count, startedAt, minimumWaits.preAging()));
         return Progress.from(run, startedAt);
     }
 

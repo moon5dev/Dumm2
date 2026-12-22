@@ -12,7 +12,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ProductionOrder } from "../production-order/orders";
-import { assembleCell, fetchCells, fetchStackers, RequestError } from "./cells";
+import { RequestError } from "../../app/http";
+import { assembleCell, fetchCells, fetchStackers } from "./cells";
 import { fields, StackerPanel } from "./StackerPanel";
 
 export function CellAssembly({ orders }: { orders: ProductionOrder[] }) {

@@ -1,3 +1,5 @@
+import { send } from "../../app/http";
+
 export type Lots = {
   cathodeLot: string;
   anodeLot: string;
@@ -35,38 +37,6 @@ export async function fetchStackers(): Promise<Stacker[]> {
   });
   if (!response.ok) throw new Error("적층기 장착 상태를 불러오지 못했습니다.");
   return response.json() as Promise<Stacker[]>;
-}
-
-export class RequestError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
-
-async function send<T>(
-  url: string,
-  method: "POST" | "PUT",
-  request: object,
-): Promise<T> {
-  const response = await fetch(url, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) {
-    const problem = (await response.json().catch(() => null)) as {
-      detail?: string;
-    } | null;
-    throw new RequestError(
-      problem?.detail ?? "요청을 처리하지 못했습니다.",
-      response.status,
-    );
-  }
-  return response.json() as Promise<T>;
 }
 
 export function mountMaterial({
