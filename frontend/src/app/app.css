@@ -19,3 +19,8 @@ body {
   color: #435863;
   font-size: var(--mantine-font-size-sm);
 }
+
+/* 헤더 아래 선이 탭 목록의 아래 선을 대신한다. */
+.app-tabs::before {
+  display: none;
+}
