@@ -2,9 +2,9 @@
 
 가상의 전기차 배터리 회사 **Dumm2 Factory**의 제조 운영 시스템을 처음부터 다시 만드는 프로젝트다. 셀 조립부터 화성·에이징, 등급 판정, 모듈·팩 조립, 출하까지의 현장 작업 실행(MES)과, 그 데이터를 근거로 품질 문제를 조사하는 AI Agent를 작은 단위로 하나씩 만든다.
 
-**화면에서 생산오더를 선택하고, 적층기에 자재를 장착하고, 셀을 등록한 뒤 포장·실링, 트레이 적재, 프리에이징, 화성기 투입·반출, 에이징까지 진행할 수 있다.** [오더 한 건을 보낸 뒤](#생산오더-보내-보기) [양극 롤 교체 전후의 셀을 비교해 보고](#양극-롤을-교체하면-이전-셀의-기록은-어떻게-될까) [그 셀을 에이징까지 진행해 본다](#화면에서-셀-하나를-에이징까지-진행하기).
+**화면에서 생산오더를 선택하고, 적층기에 자재를 장착하고, 셀을 등록한 뒤 포장·실링, 트레이 적재, 프리에이징, 화성기 투입·반출, 에이징, 등급 판정까지 진행할 수 있다.** [오더 한 건을 보낸 뒤](#생산오더-보내-보기) [양극 롤 교체 전후의 셀을 비교해 보고](#양극-롤을-교체하면-이전-셀의-기록은-어떻게-될까) [그 셀을 등급 판정까지 진행해 본다](#화면에서-셀-하나를-등급-판정까지-진행하기).
 
-API로도 생산오더 수신부터 에이징 완료까지 실행할 수 있다. 적층 시 발급한 셀 ID 하나로 생산오더, 적층기, 전극·분리막·파우치 필름·전해액 LOT를 조회하고, 같은 셀 ID로 현재 트레이 위치를 조회한다. 아래 API 예제는 빈 DB를 기준으로 한다.
+API로도 생산오더 수신부터 등급 판정까지 실행할 수 있다. 적층 시 발급한 셀 ID 하나로 생산오더, 적층기, 전극·분리막·파우치 필름·전해액 LOT를 조회하고, 같은 셀 ID로 현재 트레이 위치를 조회한다. 아래 API 예제는 빈 DB를 기준으로 한다.
 
 | 문서 | 내용 |
 |---|---|
@@ -226,9 +226,33 @@ curl -i -X PUT "$api/trays/TRAY-01/aging/complete"
 cd backend && ./gradlew test --tests '*TrayFormationApiTest' --tests '*TrayAgingApiTest'
 ```
 
+### 등급 판정하고 기준 바꾸기
+
+에이징을 완료한 트레이의 셀에 측정값 세 개(용량 Ah, 내부저항 mΩ, 자가방전 K값 mV/일)를 보낸다. [판정 기준 v1](docs/factory.md#등급-판정-기준-v1)에서는 용량 59.50 Ah가 B라서 셀은 B다. 응답에 적용한 기준 버전(`ruleVersion`)과 A가 되지 못한 이유(`reasons`)가 나온다.
+
+```bash
+curl "$api/grading-rules/current"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"capacityAh":59.50,"acirMilliohm":0.750,"selfDischargeMvPerDay":0.080}' "$api/cells/$cell/grading"
+```
+
+에이징을 완료하기 전이거나 트레이에 담지 않은 셀이면 `409`다. 같은 측정값을 다시 보내면 처음 판정을 돌려주고, 다른 값이면 `409`다.
+
+품질 담당자가 용량 A 기준을 59.50 Ah로 낮춘 v2를 등록한다. `basedOnVersion`은 보고 고친 기준의 버전이다. 다른 사람이 먼저 v2를 등록했으면 `409`다. 이미 판정한 셀은 v1과 B를 그대로 보여 준다. 이 셀은 기준이 바뀐 지금도 그때의 기준으로 같은 판정을 다시 계산할 수 있다.
+
+```bash
+curl -i -X POST -H 'Content-Type: application/json' -d '{"basedOnVersion":1,"thresholds":{"capacityMinA":59.50,"capacityMinB":59.00,"acirMaxA":0.800,"acirMaxB":1.000,"selfDischargeMaxA":0.100,"selfDischargeMaxB":0.200}}' "$api/grading-rules"
+curl "$api/cells/$cell/grading"
+```
+
+같은 측정값의 셀을 v2 이후에 판정하면 A가 나온다. [판정 테스트](backend/src/test/java/dev/moon5/dumm2/grading/CellGradingApiTest.java)가 이 경우와 같은 셀의 동시 판정을 확인하고, [판정 규칙 테스트](backend/src/test/java/dev/moon5/dumm2/grading/ThresholdsTest.java)는 DB 없이 경계값을 확인한다.
+
+```bash
+cd backend && ./gradlew test --tests '*ThresholdsTest' --tests '*CellGradingApiTest' --tests '*GradingRuleApiTest'
+```
+
 ### 백엔드 코드 읽기
 
-코드를 읽을 때는 [적층 실적 등록](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)의 `assemble`에서 시작한다. 이어서 [셀 공정 처리](backend/src/main/java/dev/moon5/dumm2/cell/CellProcessService.java)의 `recordPackaging` → `recordSealing`을 따라간다. 여기까지가 `cell` 패키지(조립)다. `tray` 패키지(활성화)는 [트레이 적재](backend/src/main/java/dev/moon5/dumm2/tray/TrayLoadingService.java)의 `loadIntoTray`에서 시작한다. 셀 패키지가 밖에 공개한 [실링 확인](backend/src/main/java/dev/moon5/dumm2/cell/SealedCells.java)만 불러 셀을 잠근다. 이어서 [프리에이징](backend/src/main/java/dev/moon5/dumm2/tray/TrayPreAgingService.java) → [화성](backend/src/main/java/dev/moon5/dumm2/tray/TrayFormationService.java) → [에이징](backend/src/main/java/dev/moon5/dumm2/tray/TrayAgingService.java) 순서로 읽는다. [적재 테스트](backend/src/test/java/dev/moon5/dumm2/tray/TrayLoadingApiTest.java)에서 두 셀이 한 칸을 요청할 때와 한 셀이 두 칸을 요청할 때 각각 어느 행이 겹치는지 비교해 본다.
+코드를 읽을 때는 [적층 실적 등록](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)의 `assemble`에서 시작한다. 이어서 [셀 공정 처리](backend/src/main/java/dev/moon5/dumm2/cell/CellProcessService.java)의 `recordPackaging` → `recordSealing`을 따라간다. 여기까지가 `cell` 패키지(조립)다. `tray` 패키지(활성화)는 [트레이 적재](backend/src/main/java/dev/moon5/dumm2/tray/TrayLoadingService.java)의 `loadIntoTray`에서 시작한다. 셀 패키지가 밖에 공개한 [실링 확인](backend/src/main/java/dev/moon5/dumm2/cell/SealedCells.java)만 불러 셀을 잠근다. 이어서 [프리에이징](backend/src/main/java/dev/moon5/dumm2/tray/TrayPreAgingService.java) → [화성](backend/src/main/java/dev/moon5/dumm2/tray/TrayFormationService.java) → [에이징](backend/src/main/java/dev/moon5/dumm2/tray/TrayAgingService.java) 순서로 읽는다. [적재 테스트](backend/src/test/java/dev/moon5/dumm2/tray/TrayLoadingApiTest.java)에서 두 셀이 한 칸을 요청할 때와 한 셀이 두 칸을 요청할 때 각각 어느 행이 겹치는지 비교해 본다. `grading` 패키지(등급 판정)는 [판정 기준](backend/src/main/java/dev/moon5/dumm2/grading/Thresholds.java)의 `judge`에서 시작한다. DB 없이 계산만 한다. 이어서 [셀 판정](backend/src/main/java/dev/moon5/dumm2/grading/CellGradingService.java)의 `grade`가 트레이 패키지의 [에이징 확인](backend/src/main/java/dev/moon5/dumm2/tray/AgedCells.java)으로 셀을 잠그고 현재 기준으로 판정하는 과정을, [기준 등록](backend/src/main/java/dev/moon5/dumm2/grading/GradingRuleService.java)의 `register`가 생산오더 수신과 같은 방식으로 버전 경쟁을 처리하는 과정을 읽는다.
 
 ### 양극 롤을 교체하면 이전 셀의 기록은 어떻게 될까?
 
@@ -248,7 +272,7 @@ cd backend && ./gradlew test --tests '*TrayFormationApiTest' --tests '*TrayAging
 
 같은 오더에서 **작업 적층기**를 `STK-02`로 바꾼다. 처음에는 세 자리가 모두 미장착이다. 양극 `POS-C`, 음극 `NEG-B`, 분리막 `SEP-B`를 장착하고 한 개를 등록한다. 다시 `STK-01`을 선택하면 양극 `POS-B`가 남아 있다. **셀 등록 이력**에는 두 적층기에서 만든 셀이 모두 보인다. 빈 오더에서 위 순서대로 진행했다면 1호기 두 개, 2호기 한 개로 총 세 개다.
 
-### 화면에서 셀 하나를 에이징까지 진행하기
+### 화면에서 셀 하나를 등급 판정까지 진행하기
 
 demo 프로필로 띄우면 기다리는 시간이 3분이면 된다. 위에서 등록한 셀 ID(예: `CELL-1`)로 진행한다. 화면 위쪽 탭이 공정 순서다. 보던 탭은 주소(`#tray` 등)에 남아 새로고침해도 그대로 열린다.
 
@@ -257,6 +281,7 @@ demo 프로필로 띄우면 기다리는 시간이 3분이면 된다. 위에서 
 3. **프리에이징 시작**을 누른다. 이때부터 셀을 더 담을 수 없다. 완료 가능 시각이 지나면 상태가 **완료 가능**으로 바뀌고 **프리에이징 완료**를 누를 수 있다.
 4. **화성**에서 화성기와 빈 칸을 골라 **화성기 투입**, 이어서 **화성기 반출**을 누른다.
 5. **에이징 시작**을 누르고, 완료 가능 시각이 지나면 **에이징 완료**를 누른다.
+6. **등급 판정** 탭에서 현재 판정 기준을 확인한다. 셀 ID를 넣고 **셀 조회**를 누른 뒤 용량 `59.50`, 내부저항 `0.750`, 자가방전 `0.080`으로 **판정**을 누른다. 등급 B와 판정 기준 v1, 용량이 A에 못 미친다는 이유가 보인다. [등급 판정하고 기준 바꾸기](#등급-판정하고-기준-바꾸기)의 v2 등록 명령을 실행한 뒤 브라우저를 새로고침하면 기준이 v2로 바뀌어 있고, 이 셀은 여전히 v1의 B로 보인다.
 
 대기 중인 단계는 10초마다 상태를 다시 읽는다. 순서를 건너뛰면 버튼이 잠겨 있고, 서버가 거절하면 그 이유가 화면 아래에 보인다.
 
