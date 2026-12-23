@@ -114,7 +114,24 @@ function TrayWork({ trayCode }: { trayCode: string }) {
   const timed = (step: TimedStepName, change: "start" | "complete") => () =>
     run(() => changeTimedStep(trayCode, step, change));
 
-  if (slots.isError) return <Alert color="red">{slots.error.message}</Alert>;
+  // 네 조회 중 하나라도 실패하면 "조회 중"에 머물지 않고 이유와 다시 읽기 버튼을 보여 준다.
+  const failed = [slots, preAging, formation, aging].find(
+    (query) => query.isError,
+  );
+  if (failed?.error)
+    return (
+      <Alert color="red">
+        {failed.error.message}{" "}
+        <Button
+          variant="subtle"
+          onClick={() =>
+            void cache.invalidateQueries({ queryKey: ["tray", trayCode] })
+          }
+        >
+          트레이 상태 다시 확인
+        </Button>
+      </Alert>
+    );
   if (!slots.data || !preAging.data || !formation.data || !aging.data)
     return <Text>트레이 상태 조회 중…</Text>;
   const loadingOpen = preAging.data.status === "NOT_STARTED";
@@ -140,6 +157,8 @@ function TrayWork({ trayCode }: { trayCode: string }) {
         <FormationCard
           formation={formation.data}
           machines={machines.data ?? []}
+          machinesError={machines.error?.message}
+          onReloadMachines={() => void machines.refetch()}
           canTrackIn={preAging.data.status === "COMPLETED"}
           busy={action.isPending}
           onTrackIn={(machine, position) =>
@@ -290,6 +309,8 @@ function TimedStepCard({
 function FormationCard({
   formation,
   machines,
+  machinesError,
+  onReloadMachines,
   canTrackIn,
   busy,
   onTrackIn,
@@ -297,6 +318,8 @@ function FormationCard({
 }: {
   formation: Formation;
   machines: FormationMachine[];
+  machinesError?: string;
+  onReloadMachines: () => void;
   canTrackIn: boolean;
   busy: boolean;
   onTrackIn: (machineCode: string, positionNo: number) => void;
@@ -317,6 +340,18 @@ function FormationCard({
         </Group>
         {formation.status === "NOT_STARTED" ? (
           <>
+            {machinesError && (
+              <Alert color="red" p="xs">
+                {machinesError}{" "}
+                <Button
+                  size="compact-xs"
+                  variant="subtle"
+                  onClick={onReloadMachines}
+                >
+                  다시 확인
+                </Button>
+              </Alert>
+            )}
             <NativeSelect
               label="화성기"
               size="xs"

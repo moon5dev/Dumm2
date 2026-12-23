@@ -182,3 +182,52 @@ it("shows why the server rejected a request", async () => {
   ).toBeVisible();
   expect(screen.getByLabelText("1번 칸 빈 칸")).toBeVisible();
 });
+
+it("shows a failed status lookup instead of loading forever and reloads it", async () => {
+  const server = fakeServer();
+  let agingFails = true;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) =>
+      path === "/api/trays/TRAY-01/aging" && agingFails
+        ? Response.json(
+            { detail: "진행 상태를 불러오지 못했습니다." },
+            { status: 500 },
+          )
+        : server.fetch(path, init),
+    ),
+  );
+  const user = openTray();
+
+  expect(
+    await screen.findByText("진행 상태를 불러오지 못했습니다."),
+  ).toBeVisible();
+  agingFails = false;
+  await user.click(
+    screen.getByRole("button", { name: "트레이 상태 다시 확인" }),
+  );
+
+  expect(await screen.findByLabelText("에이징")).toBeVisible();
+});
+
+it("says why no formation machine can be chosen", async () => {
+  const server = fakeServer();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) =>
+      path === "/api/formation-machines"
+        ? Response.json(
+            { detail: "화성기 칸 현황을 불러오지 못했습니다." },
+            { status: 500 },
+          )
+        : server.fetch(path, init),
+    ),
+  );
+  openTray();
+
+  const formation = within(await screen.findByLabelText("화성"));
+  expect(
+    await formation.findByText("화성기 칸 현황을 불러오지 못했습니다."),
+  ).toBeVisible();
+  expect(formation.getByRole("button", { name: "다시 확인" })).toBeEnabled();
+});
