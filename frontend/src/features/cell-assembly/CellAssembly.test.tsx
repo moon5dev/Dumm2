@@ -179,6 +179,42 @@ it("keeps the selected stacker and its LOTs when retrying a lost response", asyn
   });
 });
 
+it("can stop retrying and reloads the history to show what was saved", async () => {
+  let saved = false;
+  const cell = {
+    ...loaded,
+    stackerCode: loaded.code,
+    cellId: "CELL-9",
+    orderNo: order.orderNo,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) => {
+      if (path === "/api/stackers")
+        return Promise.resolve(Response.json([loaded]));
+      if (path === "/api/cells?orderNo=PO-DEMO")
+        return Promise.resolve(Response.json(saved ? [cell] : []));
+      if (path === "/api/cells" && init?.method === "POST") {
+        // 서버는 저장했지만 응답이 오지 않았다.
+        saved = true;
+        return Promise.reject(new TypeError("connection lost"));
+      }
+      throw new Error("Unexpected request " + path);
+    }),
+  );
+  const user = await openAssembly();
+  await user.click(screen.getByRole("button", { name: "셀 1개 등록" }));
+  await screen.findByRole("button", { name: "같은 요청 다시 확인" });
+
+  await user.click(screen.getByRole("button", { name: "확인 그만두기" }));
+
+  await screen.findByRole("row", { name: /CELL-9 STK-01 POS-A NEG-B SEP-C/ });
+  expect(screen.getByLabelText("셀 생산오더")).toBeEnabled();
+  expect(screen.getByLabelText("작업 적층기")).toBeEnabled();
+  expect(screen.getByRole("button", { name: "셀 1개 등록" })).toBeEnabled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 it("reloads the current LOT after a conflict and uses a new ID for the corrected submission", async () => {
   const requests: { requestId: string; cathodeLot: string }[] = [];
   const changed = { ...loaded, revision: 4, cathodeLot: "POS-B" };

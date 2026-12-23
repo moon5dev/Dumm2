@@ -318,7 +318,7 @@ demo 프로필로 띄우면 기다리는 시간이 3분이면 된다. 위에서 
 
 ### 셀 등록 결과가 불확실할 때
 
-- **응답을 받지 못했다면** 화면에 표시된 최초 요청을 확인하고 **같은 요청 다시 확인**을 누른다. [화면의 `register()`](frontend/src/features/cell-assembly/CellAssembly.tsx)는 처음 보낸 요청 ID와 설비 코드, LOT를 그대로 사용한다. [서버의 `assemble()`](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)은 해당 오더와 요청 ID로 저장한 셀이 있으면 그 셀의 적층 이력과 대조한다. 그사이 롤을 바꿨어도 같은 요청이면 기존 셀 ID를 돌려준다.
+- **응답을 받지 못했다면** 화면에 표시된 최초 요청을 확인하고 **같은 요청 다시 확인**을 누른다. [화면의 `register()`](frontend/src/features/cell-assembly/CellAssembly.tsx)는 처음 보낸 요청 ID와 설비 코드, LOT를 그대로 사용한다. [서버의 `assemble()`](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)은 해당 오더와 요청 ID로 저장한 셀이 있으면 그 셀의 적층 이력과 대조한다. 그사이 롤을 바꿨어도 같은 요청이면 기존 셀 ID를 돌려준다. 서버가 계속 응답하지 않으면 **확인 그만두기**로 빠져나올 수 있다. 이때 요청 ID는 버리고 셀 등록 이력을 다시 읽으므로, 이력에 셀이 생겼는지 보고 새로 등록한다.
 - **서버에서 자재 교체로 거절했다면** 자동으로 다시 조회한 설비 LOT를 실물과 대조한다. 실적을 새로 등록하면 새 요청 ID가 발급된다.
 - 요청 ID는 메모리에만 있다. 결과를 확인하기 전에 페이지를 새로 열었다면 중복 등록을 피하도록 셀 등록 이력부터 확인한다.
 

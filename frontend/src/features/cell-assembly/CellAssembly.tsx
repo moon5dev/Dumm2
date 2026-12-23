@@ -201,6 +201,24 @@ function AssemblyForm({
                 {registration.variables.anodeLot} · 분리막{" "}
                 {registration.variables.separatorLot}
               </Text>
+              <Text size="sm" mt="xs">
+                서버가 계속 응답하지 않으면 확인을 그만둘 수 있습니다. 그만두면
+                이 요청으로는 다시 확인할 수 없으니, 다시 불러온 셀 등록 이력에
+                이 셀이 있는지 먼저 보고 새로 등록하세요.
+              </Text>
+              <Button
+                mt="xs"
+                size="xs"
+                variant="default"
+                onClick={() => {
+                  // 요청 ID를 버린다. 서버에 이미 저장됐을 수 있으므로 이력과 장착 상태를 다시 읽는다.
+                  registration.reset();
+                  void cache.invalidateQueries({ queryKey: key });
+                  void cache.invalidateQueries({ queryKey: ["stackers"] });
+                }}
+              >
+                확인 그만두기
+              </Button>
             </>
           ) : (
             registration.error.message
