@@ -25,11 +25,11 @@ class StackerApiTest {
     /** {@code revision}은 작업자 화면이 마지막으로 본 장착 상태다. */
     MvcTestResult mount(String code, String slot, String lot, long revision) {
         return mvc.put()
-                .uri("/api/stackers/{code}/materials", code)
+                .uri("/api/stackers/{code}/materials/{slot}", code, slot)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"slot":"%s","lot":"%s","revision":%d}
-                        """.formatted(slot, lot, revision))
+                        {"lot":"%s","revision":%d}
+                        """.formatted(lot, revision))
                 .exchange();
     }
 
@@ -118,6 +118,16 @@ class StackerApiTest {
         var state = assertThat(current("STK-01")).bodyJson();
         state.extractingPath("$.separatorLot").isNull();
         state.extractingPath("$.revision").isEqualTo(0);
+    }
+
+    @Test
+    void rejectsUnknownSlotWithoutChangingRevision() {
+        // when
+        var response = mount("STK-01", "ELECTROLYTE", "EL-1", 0);
+
+        // then
+        assertThat(response).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(current("STK-01")).bodyJson().extractingPath("$.revision").isEqualTo(0);
     }
 
     @Test

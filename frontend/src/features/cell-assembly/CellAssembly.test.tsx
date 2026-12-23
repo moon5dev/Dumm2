@@ -70,9 +70,10 @@ it("blocks incomplete loading and keeps the first cell's LOT after a roll change
       if (path === "/api/cells?orderNo=PO-DEMO")
         return Promise.resolve(Response.json(history));
       if (typeof init?.body !== "string") throw new Error("Expected JSON");
-      if (path === "/api/stackers/STK-01/materials" && init.method === "PUT") {
+      const mount = /^\/api\/stackers\/STK-01\/materials\/(\w+)$/.exec(path);
+      if (mount && init.method === "PUT") {
         const request = JSON.parse(init.body) as { lot: string };
-        mounts.push(request);
+        mounts.push({ slot: mount[1], ...request });
         stacker = {
           ...stacker,
           cathodeLot: request.lot,

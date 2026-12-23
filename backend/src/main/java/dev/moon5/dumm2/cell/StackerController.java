@@ -21,7 +21,6 @@ class StackerController {
     private final StackerService service;
 
     record MountRequest(
-            @NotNull Stacker.Slot slot,
             @NotBlank @Size(max = 60) String lot,
             @NotNull @PositiveOrZero Long revision) {}
 
@@ -46,8 +45,11 @@ class StackerController {
         return Materials.from(service.currentStacker(code));
     }
 
-    @PutMapping("/{code}/materials")
-    Materials mount(@PathVariable String code, @Valid @RequestBody MountRequest request) {
-        return Materials.from(service.mount(code, request.slot(), request.lot().strip(), request.revision()));
+    // 자원은 적층기의 자재 칸 하나다. 그 칸의 LOT를 통째로 바꾸므로 PUT이고, 같은 요청을 다시 보내도 결과가 같다.
+    // 칸 이름이 틀리면 enum 변환이 실패해 400이 된다.
+    @PutMapping("/{code}/materials/{slot}")
+    Materials mount(
+            @PathVariable String code, @PathVariable Stacker.Slot slot, @Valid @RequestBody MountRequest request) {
+        return Materials.from(service.mount(code, slot, request.lot().strip(), request.revision()));
     }
 }

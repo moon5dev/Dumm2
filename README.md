@@ -85,9 +85,9 @@ curl -i -H 'Content-Type: application/json' -d '{"orderNo":"PO-2026-0002","produ
 ```bash
 api=http://localhost:3000/api
 curl "$api/stackers/STK-01"
-curl -i -X PUT -H 'Content-Type: application/json' -d '{"slot":"CATHODE","lot":"POS-A","revision":0}' "$api/stackers/STK-01/materials"
-curl -i -X PUT -H 'Content-Type: application/json' -d '{"slot":"ANODE","lot":"NEG-A","revision":1}' "$api/stackers/STK-01/materials"
-curl -i -X PUT -H 'Content-Type: application/json' -d '{"slot":"SEPARATOR","lot":"SEP-A","revision":2}' "$api/stackers/STK-01/materials"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"lot":"POS-A","revision":0}' "$api/stackers/STK-01/materials/CATHODE"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"lot":"NEG-A","revision":1}' "$api/stackers/STK-01/materials/ANODE"
+curl -i -X PUT -H 'Content-Type: application/json' -d '{"lot":"SEP-A","revision":2}' "$api/stackers/STK-01/materials/SEPARATOR"
 ```
 
 적층 완료 시 확인한 세 LOT를 보낸다. 첫 등록은 `201`, 같은 요청의 재전송은 `200`이며 두 응답의 `cellId`가 같다. 다음 셀은 새 UUID를 사용한다. 중간에 자재가 바뀌면 이전 LOT로 보낸 신규 등록은 `409`다.

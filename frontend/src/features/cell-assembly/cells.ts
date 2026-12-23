@@ -41,6 +41,7 @@ export async function fetchStackers(): Promise<Stacker[]> {
 
 export function mountMaterial({
   stackerCode,
+  slot,
   ...request
 }: {
   stackerCode: string;
@@ -49,7 +50,7 @@ export function mountMaterial({
   revision: number;
 }) {
   return send<Stacker>(
-    "/api/stackers/" + encodeURIComponent(stackerCode) + "/materials",
+    "/api/stackers/" + encodeURIComponent(stackerCode) + "/materials/" + slot,
     "PUT",
     request,
   );
