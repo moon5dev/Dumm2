@@ -1,5 +1,6 @@
 import { Container, Group, Tabs, Text } from "@mantine/core";
 import { useState } from "react";
+import { DefectSummary } from "../features/defect-summary/DefectSummary";
 import { Grading } from "../features/grading/Grading";
 import { HealthStatus } from "../features/health/HealthStatus";
 import { OrderList } from "../features/production-order/OrderList";
@@ -13,6 +14,7 @@ const TABS = [
   { value: "finishing", label: "포장·실링" },
   { value: "tray", label: "트레이 공정" },
   { value: "grading", label: "등급 판정" },
+  { value: "defects", label: "불량 요약" },
 ] as const;
 
 type TabValue = (typeof TABS)[number]["value"];
@@ -68,6 +70,9 @@ export function App() {
         </Tabs.Panel>
         <Tabs.Panel value="grading">
           <Grading />
+        </Tabs.Panel>
+        <Tabs.Panel value="defects">
+          <DefectSummary />
         </Tabs.Panel>
       </Container>
     </Tabs>

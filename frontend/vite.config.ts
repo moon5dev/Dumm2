@@ -9,6 +9,7 @@ export default defineConfig({
     proxy: {
       "/api": "http://localhost:8080",
       "/actuator": "http://localhost:8080",
+      "/agent": "http://localhost:8000",
     },
   },
   test: {

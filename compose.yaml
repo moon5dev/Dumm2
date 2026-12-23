@@ -30,12 +30,30 @@ services:
       db:
         condition: service_healthy
 
+  # 품질 요약(4-1) 서비스. MES DB를 읽고 Claude API를 부른다. 테이블은 backend의 Flyway가 만들므로 backend 뒤에 뜬다.
+  agent:
+    build: ./agent
+    environment:
+      DB_HOST: db
+      DB_USERNAME: ${DB_USERNAME:?.env에 DB_USERNAME이 없습니다}
+      DB_PASSWORD: ${DB_PASSWORD:?.env에 DB_PASSWORD가 없습니다}
+      # 비어 있으면 요약 요청이 503(인증 정보 없음)으로 끝나고, 나머지 화면은 그대로 쓸 수 있다.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
   frontend:
     build: ./frontend
     ports:
       - "3000:80"
     depends_on:
       - backend
+      - agent
 
 volumes:
   db-data:

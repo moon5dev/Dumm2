@@ -3,3 +3,8 @@ dumm2:
   minimum-wait:
     pre-aging: 1m
     aging: 2m
+
+# 최근 2주 생산·판정 이력(db/sample)을 함께 넣는다. 등급 분포와 불량 요약을 빈 DB로 보지 않기 위해서다.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/sample

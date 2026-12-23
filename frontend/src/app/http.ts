@@ -21,10 +21,12 @@ export async function getJson<T>(url: string, fallback: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+// timeoutMs: LLM 요약처럼 오래 걸리는 요청만 늘린다.
 export async function send<T>(
   url: string,
   method: "POST" | "PUT",
   request?: object,
+  timeoutMs = 10000,
 ): Promise<T> {
   const response = await fetch(url, {
     method,
@@ -32,7 +34,7 @@ export async function send<T>(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
     }),
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok)
     throw await problem(response, "요청을 처리하지 못했습니다.");

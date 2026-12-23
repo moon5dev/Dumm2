@@ -4,6 +4,8 @@
 
 **화면에서 생산오더를 선택하고, 적층기에 자재를 장착하고, 셀을 등록한 뒤 포장·실링, 트레이 적재, 프리에이징, 화성기 투입·반출, 에이징, 등급 판정까지 진행할 수 있다.** [오더 한 건을 보낸 뒤](#생산오더-보내-보기) [양극 롤 교체 전후의 셀을 비교해 보고](#양극-롤을-교체하면-이전-셀의-기록은-어떻게-될까) [그 셀을 등급 판정까지 진행해 본다](#화면에서-셀-하나를-등급-판정까지-진행하기).
 
+**불량 요약** 탭은 최근 판정 결과를 집계하고, Claude API가 그 집계만 보고 쓴 아침 보고용 요약을 함께 보여 준다. demo 프로필에는 최근 2주 생산 이력이 들어 있어 [바로 요약해 볼 수 있다](#최근-불량을-llm으로-요약하기).
+
 API로도 생산오더 수신부터 등급 판정까지 실행할 수 있다. 적층 시 발급한 셀 ID 하나로 생산오더, 적층기, 전극·분리막·파우치 필름·전해액 LOT를 조회하고, 같은 셀 ID로 현재 트레이 위치를 조회한다. 아래 API 예제는 빈 DB를 기준으로 한다.
 
 | 문서 | 내용 |
@@ -18,12 +20,13 @@ API로도 생산오더 수신부터 등급 판정까지 실행할 수 있다. �
 | 폴더 | 내용 | 주소 |
 |---|---|---|
 | `backend/` | Java 25, Spring Boot 4.2, Gradle(Kotlin DSL) | http://localhost:8080 |
-| `frontend/` | React, TypeScript, Vite, Mantine, TanStack Query. Docker에서는 nginx가 서빙하고 `/api`, `/actuator`를 백엔드로 넘긴다. | http://localhost:3000 |
-| `compose.yaml` | PostgreSQL 19, 백엔드, 프론트를 한 번에 띄운다. | DB: `localhost:5432` |
+| `agent/` | Python 3.13, FastAPI, Anthropic SDK, uv. MES DB를 읽어 집계하고 Claude API로 요약한다. | http://localhost:8000 |
+| `frontend/` | React, TypeScript, Vite, Mantine, TanStack Query. Docker에서는 nginx가 서빙하고 `/api`, `/actuator`는 백엔드로, `/agent`는 Agent로 넘긴다. | http://localhost:3000 |
+| `compose.yaml` | PostgreSQL 19, 백엔드, Agent, 프론트를 한 번에 띄운다. | DB: `localhost:5432` |
 
 ## 실행
 
-필요한 것: Docker. 로컬에서 테스트하거나 개발 모드로 돌리려면 Java 25와 Node 26도 필요하다.
+필요한 것: Docker. 로컬에서 테스트하거나 개발 모드로 돌리려면 Java 25, Node 26, [uv](https://docs.astral.sh/uv/)도 필요하다.
 
 처음 한 번, 로컬 설정 파일을 만든다. DB 계정과 비밀번호가 들어 있고 git에는 올라가지 않는다.
 
@@ -37,7 +40,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-프리에이징(기본 24시간)과 에이징(기본 168시간)을 각각 1분, 2분 대기로 시연하려면 처음부터 `DUMM2_BACKEND_PROFILE=demo docker compose up --build`로 실행한다. IntelliJ에서는 백엔드 실행 설정에 `SPRING_PROFILES_ACTIVE=demo`를 지정한다. 대기 시간은 [기본 설정](backend/src/main/resources/application.yaml)과 [demo 설정](backend/src/main/resources/application-demo.yaml)의 `dumm2.minimum-wait`에 있다. 이미 시작한 트레이는 설정을 바꿔도 원래 기한을 유지하므로 데모는 별도 개발 DB에서 진행한다.
+프리에이징(기본 24시간)과 에이징(기본 168시간)을 각각 1분, 2분 대기로 시연하려면 처음부터 `DUMM2_BACKEND_PROFILE=demo docker compose up --build`로 실행한다. IntelliJ에서는 백엔드 실행 설정에 `SPRING_PROFILES_ACTIVE=demo`를 지정한다. 대기 시간은 [기본 설정](backend/src/main/resources/application.yaml)과 [demo 설정](backend/src/main/resources/application-demo.yaml)의 `dumm2.minimum-wait`에 있다. 이미 시작한 트레이는 설정을 바꿔도 원래 기한을 유지하므로 데모는 별도 개발 DB에서 진행한다. demo 프로필은 [최근 2주 생산 이력](backend/src/main/resources/db/sample/afterMigrate__sample_history.sql)(오더 `PO-2026-0101`~`0103`, 트레이 `TRAY-S01`~`S28`, 셀 `CELL-900001`부터 672개)도 함께 넣는다. 아래 예제가 쓰는 오더, 트레이, 셀 ID와 겹치지 않는다.
 
 http://localhost:3000 을 열면 `서버: 정상`, `DB: 정상`과 생산오더 목록이 보인다. 아직 받은 오더가 없으면 빈 목록 안내가 나온다.
 
@@ -250,6 +253,34 @@ curl "$api/cells/$cell/grading"
 cd backend && ./gradlew test --tests '*ThresholdsTest' --tests '*CellGradingApiTest' --tests '*GradingRuleApiTest'
 ```
 
+### 최근 불량을 LLM으로 요약하기
+
+품질 담당자는 아침마다 지난 며칠의 판정 결과에서 달라진 점을 찾아 보고한다. **불량 요약** 탭에서 기간을 고르고 **요약 만들기**를 누르면, Agent 서비스가 MES DB에서 이번 기간과 직전 같은 길이 기간의 등급 분포, 측정 항목별 불합격 수, 자재 LOT·설비별 불량률을 SQL로 집계한다. Claude는 그 집계만 받아 결론 한 줄, 관찰, 확인할 일을 쓴다. 화면은 요약과 집계 표, 사용한 모델과 토큰 수를 같이 보여 준다.
+
+Claude API를 부르려면 `.env`의 `ANTHROPIC_API_KEY`에 키를 넣고 띄운다. 키가 없으면 집계 표만 보이고, 요약 자리에 "LLM 인증 정보가 없습니다"가 나온다. LLM 호출이 다른 이유로 실패해도 마찬가지로 집계와 실패 이유를 함께 보여 준다.
+
+```bash
+DUMM2_BACKEND_PROFILE=demo docker compose up --build
+```
+
+```bash
+curl -i -H 'Content-Type: application/json' -d '{"days":7}' http://localhost:3000/agent/defect-summaries
+```
+
+demo 이력에서는 최근 7일 불량률이 직전 7일의 0%보다 높게 나오고, 불량이 모두 자가방전 항목이며, 분리막 `SEP-B01`과 적층기 `STK-02`의 불량률이 높다. 같은 시기에 전해액도 `EL-102`로 바뀌었지만 그 전해액을 쓴 `STK-01` 셀은 정상이라 불량률이 낮게 나온다. 요약이 이 숫자와 다르게 말하면 집계 표가 기준이다.
+
+호출마다 모델, 토큰 수, 걸린 시간, 결과를 `llm_call` 테이블에 남긴다. 실패한 호출도 남는다.
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d dumm2 -c "SELECT called_at, outcome, error_type, served_model, input_tokens, output_tokens, latency_ms FROM llm_call ORDER BY id DESC LIMIT 5"'
+```
+
+[집계 테스트](agent/tests/test_facts.py)는 demo 이력으로 위 숫자를 확인하고, [요약 테스트](agent/tests/test_summary.py)는 Claude API 대신 가짜 HTTP 응답으로 요청 형태와 거절·잘림·오류 처리를 확인한다.
+
+```bash
+cd agent && uv run pytest
+```
+
 ### 백엔드 코드 읽기
 
 코드를 읽을 때는 [적층 실적 등록](backend/src/main/java/dev/moon5/dumm2/cell/CellAssemblyService.java)의 `assemble`에서 시작한다. 이어서 [셀 공정 처리](backend/src/main/java/dev/moon5/dumm2/cell/CellProcessService.java)의 `recordPackaging` → `recordSealing`을 따라간다. 여기까지가 `cell` 패키지(조립)다. `tray` 패키지(활성화)는 [트레이 적재](backend/src/main/java/dev/moon5/dumm2/tray/TrayLoadingService.java)의 `loadIntoTray`에서 시작한다. 셀 패키지가 밖에 공개한 [실링 확인](backend/src/main/java/dev/moon5/dumm2/cell/SealedCells.java)만 불러 셀을 잠근다. 이어서 [프리에이징](backend/src/main/java/dev/moon5/dumm2/tray/TrayPreAgingService.java) → [화성](backend/src/main/java/dev/moon5/dumm2/tray/TrayFormationService.java) → [에이징](backend/src/main/java/dev/moon5/dumm2/tray/TrayAgingService.java) 순서로 읽는다. [적재 테스트](backend/src/test/java/dev/moon5/dumm2/tray/TrayLoadingApiTest.java)에서 두 셀이 한 칸을 요청할 때와 한 셀이 두 칸을 요청할 때 각각 어느 행이 겹치는지 비교해 본다. `grading` 패키지(등급 판정)는 [판정 기준](backend/src/main/java/dev/moon5/dumm2/grading/Thresholds.java)의 `judge`에서 시작한다. DB 없이 계산만 한다. 이어서 [셀 판정](backend/src/main/java/dev/moon5/dumm2/grading/CellGradingService.java)의 `grade`가 트레이 패키지의 [에이징 확인](backend/src/main/java/dev/moon5/dumm2/tray/AgedCells.java)으로 셀을 잠그고 현재 기준으로 판정하는 과정을, [기준 등록](backend/src/main/java/dev/moon5/dumm2/grading/GradingRuleService.java)의 `register`가 생산오더 수신과 같은 방식으로 버전 경쟁을 처리하는 과정을 읽는다.
@@ -335,6 +366,12 @@ cd backend && SPRING_PROFILES_ACTIVE=sql ./gradlew test --tests '*CellAssemblyAp
 cd frontend && npm ci && npm run lint && npm run format:check && npm test && npm run build
 ```
 
+Agent: Ruff 린트와 형식 검사, 테스트. 테스트는 Testcontainers로 PostgreSQL을 띄우고 `backend`의 Flyway SQL을 같은 순서로 적용하므로 Docker가 켜져 있어야 한다. Claude API는 부르지 않는다.
+
+```bash
+cd agent && uv sync && uv run ruff check . && uv run ruff format --check . && uv run pytest
+```
+
 모든 파일: [.editorconfig](.editorconfig) 규칙(줄 끝 LF, 파일 끝 줄바꿈, 줄 끝 공백 없음).
 
 ```bash
@@ -349,6 +386,10 @@ cd backend && ./gradlew spotlessApply
 
 ```bash
 cd frontend && npm run format
+```
+
+```bash
+cd agent && uv run ruff format .
 ```
 
 ## 개발 모드
@@ -367,6 +408,12 @@ cd backend && set -a && source ../.env && set +a && ./gradlew bootRun
 
 ```bash
 cd frontend && npm run dev
+```
+
+Agent도 같은 `.env`를 읽어 실행한다. 로컬에서는 `ANTHROPIC_API_KEY` 대신 `ant auth login`(Claude Console 로그인)으로 받은 인증 정보도 쓴다.
+
+```bash
+cd agent && set -a && source ../.env && set +a && uv run dumm2-agent
 ```
 
 ## 이전 구현
